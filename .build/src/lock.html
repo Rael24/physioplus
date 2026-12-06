@@ -1,0 +1,29 @@
+<div id="lock">
+  <div class="lk">
+    <svg width="64" height="64" viewBox="0 0 104 104" aria-hidden="true"><rect width="104" height="104" rx="26" fill="#0B0C0C" stroke="#262A2A"/><rect x="47" y="22" width="10" height="24" rx="2" fill="#D7FF3A"/><rect x="47" y="58" width="10" height="24" rx="2" fill="#D7FF3A"/><rect x="22" y="47" width="24" height="10" rx="2" fill="#D7FF3A"/><rect x="58" y="47" width="24" height="10" rx="2" fill="#D7FF3A"/></svg>
+    <div data-m="unlock" hidden>
+      <h1>Bonjour</h1>
+      <label class="lab" for="lkCode">CODE D’ACCÈS</label>
+      <input id="lkCode" type="password" autocomplete="current-password" inputmode="text">
+      <button class="btn volt" id="lkGo" type="button">Déverrouiller</button>
+    </div>
+    <div data-m="new" hidden>
+      <h1>Bienvenue</h1>
+      <p>Choisis un code d’accès d’au moins 6 caractères. Il chiffre tous tes dossiers sur cet appareil.</p>
+      <label class="lab" for="lkNew">NOUVEAU CODE</label><input id="lkNew" type="password" autocomplete="new-password">
+      <label class="lab" for="lkNew2">CONFIRMER</label><input id="lkNew2" type="password" autocomplete="new-password">
+      <p class="warn">Sans ce code, personne ne peut relire les données, pas même moi. Fais des sauvegardes régulières (Paramètres).</p>
+      <button class="btn volt" id="lkCreate" type="button">Créer mon coffre</button>
+      <button class="btn" data-imp type="button">J’ai une sauvegarde d’un autre appareil</button>
+    </div>
+    <div data-m="imp" hidden>
+      <h1>Sauvegarde</h1>
+      <p>Entre le code d’accès de l’appareil qui a créé cette sauvegarde. Il deviendra le code de cet appareil.</p>
+      <label class="lab" for="lkImpCode">CODE DE LA SAUVEGARDE</label><input id="lkImpCode" type="password" autocomplete="off">
+      <button class="btn volt" id="lkImpGo" type="button">Ouvrir la sauvegarde</button>
+      <button class="btn" id="lkBack" type="button">Retour</button>
+    </div>
+    <p class="lkm" id="lkMsg" role="status"></p>
+    <input type="file" id="lkFile" accept=".physioplus,application/json" hidden>
+  </div>
+</div>
