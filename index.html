@@ -204,6 +204,23 @@ html.noscroll,html.noscroll body{overflow:hidden}
 .notes li .lab{display:block}
 .etat{font-size:17px;margin:4px 0 0}
 [hidden]{display:none!important}
+.micfab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(104px + env(safe-area-inset-bottom,0px));z-index:35;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);font:600 15px Geist,sans-serif;box-shadow:0 6px 20px rgb(0 0 0 / .25);cursor:pointer}
+.micfab.on{background:var(--warn);color:#fff}
+.micfab.on .mdot{animation:mp 1s infinite}
+.mdot{width:10px;height:10px;border-radius:5px;background:var(--volt)}
+.micfab.on .mdot{background:#fff}
+@keyframes mp{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.micfab.on .mdot{animation:none}}
+.dictbig{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:72px;border:0;border-radius:20px;background:var(--volt);color:#050606;font:600 19px Geist,sans-serif;cursor:pointer;margin:6px 0 10px}
+.dictbig.on{background:var(--warn);color:#fff}
+.dictlive{width:100%;min-height:150px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,sans-serif;padding:12px}
+.dictlive + .interim{color:var(--mut);font-style:italic;min-height:22px;margin:4px 0 0;font-size:15px}
+.seglist{list-style:none;margin:12px 0 0;padding:0}
+.seglist li{display:grid;grid-template-columns:200px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.seglist select,.seglist textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--surf);color:var(--ink);font:14px Geist,sans-serif;padding:8px}
+.seglist textarea{min-height:60px;resize:vertical}
+@media (max-width:620px){.seglist li{grid-template-columns:1fr}}
+.kw{font:12.5px "Geist Mono",monospace;color:var(--mut);margin:0}
 .noai .ai-only{display:none!important}
 .addel{display:flex;gap:8px;margin-top:8px}
 .addel input{flex:1;min-height:40px;border:1px dashed var(--line);border-radius:10px;background:transparent;color:var(--ink);font:14px Geist,sans-serif;padding:6px 10px}
@@ -515,6 +532,9 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
   <section id="sSet" hidden>
     <p class="lab">PARAMÈTRES</p>
     <h1>Paramètres</h1>
+    <div class="card"><h2>Dictée vocale</h2><p class="hint" style="margin:0 0 8px" id="dvState">Vérification…</p>
+      <div class="row" style="gap:8px;margin:0"><button class="btn main" id="dvInstall" type="button" hidden>Installer la dictée française sur cet appareil</button></div>
+      <label class="hint" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="dvCloud" style="width:20px;height:20px;flex:none;margin-top:1px"><span>Si la dictée sur l’appareil n’est pas disponible, autoriser la dictée par les serveurs de Google (le son part chez Google, comme avec le micro du clavier).</span></label></div>
     <div class="card" id="secCard" hidden><h2>Sécurité et sauvegarde</h2><p class="hint" style="margin:0 0 12px">Tes dossiers sont chiffrés sur cet appareil avec ton code. La sauvegarde est un fichier chiffré avec ce même code : c’est elle qui sert à passer les dossiers de la tablette au téléphone ou à l’ordinateur. Transfère-la de préférence par câble ou partage direct (Quick Share).</p>
       <div class="row" style="gap:8px;margin:0"><button class="btn main" id="bkExport" type="button">Créer une sauvegarde chiffrée</button><button class="btn" id="bkShare" type="button" hidden>Envoyer la sauvegarde</button><button class="btn" id="bkLock" type="button">Verrouiller maintenant</button></div>
       <p class="hint" id="bkLast"></p>
@@ -555,8 +575,18 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
   <div class="counts lab" id="counts"></div>
   <p class="gesture" id="gestHint">Sur « À confirmer » : 1 toucher = confirmer · 2 touchers = supprimer (3 s pour annuler en touchant à nouveau) · appui long = modifier le texte. Les éléments soulignés en pointillés renvoient à leur source.</p>
   <div id="alerts"></div>
-  <div class="row" style="margin:0 0 14px"><button class="btn volt ai-only" id="dayBtn" type="button">Séance du jour</button><button class="btn" id="noteOpen" type="button">Ajouter une information</button><button class="btn" id="remOpen" type="button">Rappel</button></div>
+  <div class="row" style="margin:0 0 14px"><button class="btn volt ai-only" id="dayBtn" type="button">Séance du jour</button><button class="btn main" id="dictOpen" type="button">Dicter le bilan</button><button class="btn" id="noteOpen" type="button">Ajouter une information</button><button class="btn" id="remOpen" type="button">Rappel</button></div>
   <div class="remrow" id="remBox" hidden><input class="fld" id="remTx" placeholder="Ex. : envoyer le courrier au Dr Martin"><select class="fld" id="remType"><option>Courrier</option><option>Test</option><option>Appel</option><option>Note</option></select><input class="fld" id="remDate" type="date"><button class="btn main" id="remAdd" type="button">Ajouter</button></div>
+  <section class="block" id="dictBox" hidden style="margin-bottom:14px">
+    <h2>Dicter le bilan</h2>
+    <p class="kw">Pour ranger, dis « rubrique » puis son nom : rubrique motif · histoire · antécédents · contexte · douleur · drapeaux rouges · psychosocial · examen · activités · participation · diagnostic · objectifs.</p>
+    <button class="dictbig" id="dictGo" type="button"><span class="mdot"></span><span id="dictGoTx">Commencer la dictée</span></button>
+    <textarea class="dictlive" id="dictLive" placeholder="Le texte dicté s’affiche ici. Tu peux le corriger au clavier."></textarea><p class="interim" id="dictInterim"></p>
+    <div class="row" style="gap:8px;margin:6px 0 0"><button class="btn" id="dictSort" type="button">Ranger dans les rubriques</button><button class="btn sm" id="dictClear" type="button">Effacer</button></div>
+    <p class="status" id="dictStatus" role="status"></p>
+    <ul class="seglist" id="dictSegs"></ul>
+    <div class="row" id="dictAddRow" hidden style="margin-top:10px"><button class="btn volt" id="dictAdd" type="button">Ajouter au bilan</button></div>
+  </section>
   <section class="block" id="noteBox" hidden style="margin-bottom:14px">
     <h2>Ajouter une information</h2>
     <p style="margin:0 0 10px;color:var(--mut);font-size:14px">Évolution, réponse à la séance, nouvel élément : tape ou dicte (micro du clavier, Fn Fn sur Mac, Windows + H). Le bilan devient intermédiaire et les propositions s’ajustent.</p>
@@ -1471,7 +1501,7 @@ function showTab(t) {
   if (v === "sPat") renderPatients();
   if (v === "sRes") renderRes();
   if (v === "sExo") renderExoTab();
-  if (v === "sSet") renderSet();
+  if (v === "sSet") { renderSet(); dvCheck(); }
   window.scrollTo(0, 0);
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) showTab(b.dataset.go); });
@@ -1509,7 +1539,7 @@ function renderRes() {
 
 /* ---------- paramètres ---------- */
 const PKEY = "physioplus.essai.parametres";
-const SET = {nom: "", rpps: "", adr: "", ville: "", tel: "", theme: "", rt: 21, audio: 30};
+const SET = {nom: "", rpps: "", adr: "", ville: "", tel: "", theme: "", rt: 21, audio: 30, dictCloud: false};
 try { Object.assign(SET, JSON.parse(LS.getItem(PKEY) || "{}")); } catch (e) {}
 const applyTheme = () => { if (SET.theme) document.documentElement.dataset.theme = SET.theme; else delete document.documentElement.dataset.theme; };
 applyTheme();
@@ -1939,6 +1969,112 @@ if (window.__vault) {
   });
   $("ccGo").addEventListener("click", async () => { try { await window.__vault.changeCode($("ccOld").value, $("ccNew").value); $("ccOld").value = $("ccNew").value = ""; $("bkMsg").textContent = "Code changé. Les anciennes sauvegardes gardent l’ancien code."; } catch (e) { $("bkMsg").textContent = e.message?.startsWith("Au moins") ? e.message : "Code actuel incorrect."; } });
 }
+
+
+/* ---------- dictée vocale (sur l'appareil en priorité) ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let dvMode = "none";
+async function dvCheck() {
+  if (!SR) dvMode = "none";
+  else {
+    let a = "unavailable";
+    try { if (SR.available) a = await SR.available({langs: ["fr-FR"], processLocally: true}); } catch (e) {}
+    dvMode = a === "available" ? "local" : (a === "downloadable" || a === "downloading") ? a : "nolocal";
+  }
+  const txt = {
+    local: "Dictée sur l’appareil : prête. Le son ne quitte pas l’appareil.",
+    downloadable: "La dictée française sur l’appareil peut être installée (téléchargement unique, en Wi-Fi de préférence).",
+    downloading: "Installation de la dictée française en cours…",
+    nolocal: "Ce navigateur ne propose pas la dictée sur l’appareil." + (SET.dictCloud ? " Dictée par les serveurs de Google autorisée." : " Tu peux autoriser la dictée par Google ci-dessous, ou utiliser le micro du clavier."),
+    none: "Ce navigateur ne permet pas la dictée intégrée : utilise le micro du clavier (Gboard) ou ouvre l’app dans Chrome."
+  }[dvMode];
+  if ($("dvState")) { $("dvState").textContent = txt; $("dvInstall").hidden = dvMode !== "downloadable"; $("dvCloud").checked = !!SET.dictCloud; }
+  return dvMode;
+}
+const dvUsable = () => dvMode === "local" || (dvMode === "nolocal" && SET.dictCloud);
+let rec = null, recOn = false, recCb = null;
+function dictStart(cb) {
+  if (!dvUsable()) return false;
+  dictStop(); recCb = cb; recOn = true; let finalTx = "";
+  const run = () => {
+    rec = new SR(); rec.lang = "fr-FR"; rec.continuous = true; rec.interimResults = true;
+    if (dvMode === "local") rec.processLocally = true;
+    rec.onresult = e => { let interim = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) { finalTx += r[0].transcript.trim() + " "; } else interim += r[0].transcript; } recCb?.(finalTx, interim); if (finalTx) { recCb?.flush?.(finalTx); finalTx = ""; } };
+    rec.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { recOn = false; recCb?.error?.("Micro refusé : autorise le micro pour cette app dans les réglages de Chrome."); } else if (e.error === "language-not-supported") { recOn = false; recCb?.error?.("Dictée française non disponible sur cet appareil."); } };
+    rec.onend = () => { if (recOn) { try { run(); } catch (e) { recOn = false; recCb?.end?.(); } } else recCb?.end?.(); };
+    rec.start();
+  };
+  try { run(); } catch (e) { recOn = false; return false; }
+  return true;
+}
+function dictStop() { recOn = false; try { rec?.stop(); } catch (e) {} }
+$("dvInstall").addEventListener("click", async () => {
+  $("dvState").textContent = "Installation en cours…";
+  try { const ok = await SR.install({langs: ["fr-FR"], processLocally: true}); $("dvState").textContent = ok ? "Installée." : "Installation impossible sur cet appareil."; } catch (e) { $("dvState").textContent = "Installation impossible sur cet appareil."; }
+  setTimeout(dvCheck, 800);
+});
+$("dvCloud").addEventListener("change", () => { SET.dictCloud = $("dvCloud").checked; saveSet(); dvCheck(); });
+
+/* bouton flottant : dicte dans le champ texte actif */
+const fab = document.createElement("button"); fab.type = "button"; fab.className = "micfab"; fab.hidden = true;
+fab.innerHTML = '<span class="mdot"></span><span>Dicter</span>'; document.body.append(fab);
+let micField = null, fabHide = null;
+const dictable = el => el && ((el.tagName === "TEXTAREA" && el.id !== "dictLive") || (el.tagName === "INPUT" && /^(text|search|)$/.test(el.type || "") && !el.readOnly));
+document.addEventListener("focusin", e => { if (dictable(e.target) && dvUsable()) { clearTimeout(fabHide); micField = e.target; fab.hidden = false; } });
+document.addEventListener("focusout", e => { if (e.target === micField && !recOn) fabHide = setTimeout(() => { if (!recOn) fab.hidden = true; }, 250); });
+fab.addEventListener("pointerdown", e => e.preventDefault());
+fab.addEventListener("click", () => {
+  if (recOn) { dictStop(); return; }
+  const f = micField; if (!f) return;
+  const ok = dictStart(Object.assign(() => {}, {
+    flush: tx => { const v = f.value; f.value = (v && !/\s$/.test(v) ? v + " " : v) + tx.trim(); f.dispatchEvent(new Event("input", {bubbles: true})); },
+    end: () => { fab.classList.remove("on"); fab.querySelector("span:last-child").textContent = "Dicter"; f.dispatchEvent(new Event("change", {bubbles: true})); },
+    error: m => { fab.classList.remove("on"); alertBar(m); }
+  }));
+  if (ok) { fab.classList.add("on"); fab.querySelector("span:last-child").textContent = "Arrêter"; f.focus(); }
+});
+function alertBar(m) { const st = $("status3") && !$("s3").hidden ? $("status3") : null; if (st) st.textContent = m; else console.warn(m); }
+
+/* dictée du bilan complet, rangée par mots-clés */
+const DICT_KEYS = [["motif", "motif"], ["histoire", "histoire"], ["antecedents?", "antecedents"], ["contexte", "contexte"], ["douleurs?", "douleur"], ["drapeaux? rouges?|alertes?", "drapeaux_rouges"], ["psycho ?social|psychosociale?s?", "psychosocial"], ["examen", "examen"], ["activites?|autonomie", "activites"], ["participation", "participation"], ["diagnostics?", "diagnostic"], ["objectifs?|plan", "objectifs"]];
+const LABEL = Object.fromEntries(STRUCTURE.flatMap(b => b.rubs));
+function dictSegments(text) {
+  const n = text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const re = new RegExp(`\\brubrique\\s+(${DICT_KEYS.map(k => k[0]).join("|")})\\b[\\s:,.-]*`, "g");
+  const segs = []; let last = 0, cur = "histoire", m;
+  while ((m = re.exec(n))) { const t = text.slice(last, m.index).trim(); if (t) segs.push({k: cur, t}); cur = DICT_KEYS.find(([r]) => new RegExp(`^(${r})$`).test(m[1]))[1]; last = re.lastIndex; }
+  const t = text.slice(last).trim(); if (t) segs.push({k: cur, t});
+  if (segs[0] && !/^rubrique/.test(n.trim())) { const f = segs[0], fn = f.t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); const hit = DICT_KEYS.find(([r]) => new RegExp(`^(${r})\\b`).test(fn)); if (hit) { f.k = hit[1]; f.t = f.t.replace(/^\S+\s*/, ""); } }
+  return segs.map(s => ({...s, t: s.t.replace(/^[\s,.:;-]+/, "").replace(/^./, c => c.toUpperCase())}));
+}
+$("dictOpen").addEventListener("click", () => { const b = $("dictBox"); b.hidden = !b.hidden; if (!b.hidden) { dvCheck().then(() => { $("dictGo").disabled = !dvUsable(); $("dictStatus").textContent = dvUsable() ? "" : "Dictée intégrée indisponible ici : règle-la dans Paramètres → Dictée vocale, ou utilise le micro du clavier dans la zone de texte."; }); } });
+$("dictGo").addEventListener("click", () => {
+  if (recOn) { dictStop(); return; }
+  const ok = dictStart(Object.assign((fin, interim) => { $("dictInterim").textContent = interim; }, {
+    flush: tx => { const v = $("dictLive").value; $("dictLive").value = (v && !/\s$/.test(v) ? v + " " : v) + tx.trim(); $("dictLive").scrollTop = 1e6; },
+    end: () => { $("dictGo").classList.remove("on"); $("dictGoTx").textContent = "Reprendre la dictée"; $("dictInterim").textContent = ""; },
+    error: m => { $("dictStatus").textContent = m; }
+  }));
+  if (ok) { $("dictGo").classList.add("on"); $("dictGoTx").textContent = "Arrêter la dictée"; $("dictStatus").textContent = ""; }
+});
+$("dictClear").addEventListener("click", () => { $("dictLive").value = ""; $("dictSegs").innerHTML = ""; $("dictAddRow").hidden = true; });
+$("dictSort").addEventListener("click", () => {
+  dictStop(); const segs = dictSegments($("dictLive").value);
+  if (!segs.length) { $("dictStatus").textContent = "Rien à ranger."; return; }
+  $("dictSegs").innerHTML = segs.map((s, i) => `<li><select data-sk="${i}">${KEYS.map(k => `<option value="${k}"${k === s.k ? " selected" : ""}>${esc(LABEL[k])}</option>`).join("")}</select><textarea data-st="${i}">${esc(s.t)}</textarea></li>`).join("");
+  $("dictAddRow").hidden = false; $("dictStatus").textContent = "Vérifie la rubrique de chaque passage, corrige si besoin, puis ajoute au bilan.";
+});
+$("dictAdd").addEventListener("click", () => {
+  let n = 0;
+  $("dictSegs").querySelectorAll("li").forEach(li => {
+    const k = li.querySelector("select").value, t = li.querySelector("textarea").value.trim(); if (!t) return;
+    const r = result.rubriques[k] ||= {statut: "non_aborde", elements: []};
+    r.elements = [...arr(r.elements), {texte: t, a_confirmer: false}]; r.statut = "rempli"; n++;
+  });
+  renderBlocks(); updCounts(); $("dictLive").value = ""; $("dictSegs").innerHTML = ""; $("dictAddRow").hidden = true; $("dictBox").hidden = true;
+  $("status3").textContent = `${n} passage${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""} au bilan.`;
+});
+dvCheck();
 
 renderRappels(); showTab("jour");
 };

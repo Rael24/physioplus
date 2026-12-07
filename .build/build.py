@@ -1,6 +1,6 @@
 import re, shutil, pathlib, json
-SRC = pathlib.Path("/tmp/claude-0/s/912956705507/scratchpad/essai-bilan/essai-bilan.html")
-OUT = pathlib.Path("dist"); OUT.mkdir(exist_ok=True); (OUT/"fonts").mkdir(exist_ok=True)
+SRC = pathlib.Path("src/app-source.html")
+OUT = pathlib.Path(".."); OUT.mkdir(exist_ok=True); (OUT/"fonts").mkdir(exist_ok=True)
 s = SRC.read_text()
 split = s.index('<div class="wrap" id="app">')
 head, body = s[:split], s[split:]
