@@ -559,7 +559,7 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
   <section id="sSet" hidden>
     <p class="lab">PARAMÈTRES</p>
     <h1>Paramètres</h1>
-    <div class="card"><h2>QR codes des exercices</h2><div class="setg"><label class="w">Adresse du site des vidéos<input class="fld" id="pSite" inputmode="url" placeholder="https://rael24.github.io/physioplus/"></label></div><p class="hint">Les QR codes des PDF renvoient vers cette adresse. Laisse vide pour utiliser l’adresse de l’app.</p></div>
+    <div class="card"><h2>QR codes des exercices</h2><div class="setg"><label class="w">Adresse du site des vidéos<input class="fld" id="pSite" inputmode="url" placeholder="https://dubartr.github.io/physioplus/"></label></div><p class="hint">Les QR codes des PDF renvoient vers cette adresse. Laisse vide pour utiliser l’adresse de l’app.</p></div>
     <div class="card"><h2>Dictée vocale</h2><p class="hint" style="margin:0 0 8px" id="dvState">Vérification…</p>
       <div class="row" style="gap:8px;margin:0"><button class="btn main" id="dvInstall" type="button" hidden>Installer la dictée française sur cet appareil</button></div>
       <label class="hint" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="dvCloud" style="width:20px;height:20px;flex:none;margin-top:1px"><span>Si la dictée sur l’appareil n’est pas disponible, autoriser la dictée par les serveurs de Google (le son part chez Google, comme avec le micro du clavier).</span></label></div>
@@ -1725,12 +1725,12 @@ const MKEY = "physioplus.essai.mesprog";
 const mesProg = () => { try { return JSON.parse(LS.getItem(MKEY) || "[]"); } catch (e) { return []; } };
 const saveMesProg = l => { try { LS.setItem(MKEY, JSON.stringify(l)); } catch (e) {} };
 const allBanques = () => [...BANQUES, ...mesProg().map(b => ({...b, perso: true}))];
-const SITE = () => { const s = (typeof SET !== "undefined" && SET.site || "").trim(); if (s) return s.endsWith("/") ? s : s + "/"; return /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname) ? new URL("./", location.href).href : "https://rael24.github.io/physioplus/"; };
+const SITE = () => { const s = (typeof SET !== "undefined" && SET.site || "").trim(); if (s) return s.endsWith("/") ? s : s + "/"; return /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname) ? new URL("./", location.href).href : "https://dubartr.github.io/physioplus/"; };
 const videoUrl = it => it.video ? it.video : (EXOS[it.k] ? SITE() + "v/?e=" + it.k : "");
 const DOSE_F = [["s", "Séries"], ["r", "Rép."], ["du", "Durée"], ["t", "Tempo"], ["p", "Repos"], ["c", "Charge"], ["e", "Effort /10"], ["f", "Fréquence"]];
 const fmtDose = d => !d ? "" : [d.s && !(+d.s === 1 && !d.r) && `${d.s} série${+d.s > 1 ? "s" : ""}`, d.r && (/^\d+$/.test(String(d.r)) ? `${d.r} répétitions` : d.r), d.du && ((d.r || +d.s > 1) ? `${d.du} chacune` : d.du), d.t && `tempo ${d.t}`, d.p && `repos ${d.p}`, d.c, d.e && `effort ${d.e} sur 10`, d.f, d.b && "des deux côtés"].filter(Boolean).join(" · ");
 const itemFrom = (k, dos) => { const d = dos && typeof dos === "object" ? {...dos} : null; return {k, nom: EXOS[k]?.nom || k, consigne: EXOS[k]?.consigne || "", d, dosage: d ? fmtDose(d) : (dos || ""), actif: true}; };
-const instBanque = b => ({id: (b.id || "prog") + "-" + Date.now().toString(36), banque: b.id, serie: b.serie || "", niveau: b.niveau || 0, titre: b.titre, note: b.note || "", intro: b.intro || "", passage: b.passage || "", consulter: b.consulter || "", essentiels: b.essentiels || [], guide: true, date: today(),
+const instBanque = b => ({id: (b.id || "prog") + "-" + Date.now().toString(36), banque: b.id, serie: b.serie || "", niveau: b.niveau || 0, titre: b.titre, note: b.note || "", intro: b.intro || "", passage: b.passage || "", consulter: b.consulter || "", essentiels: b.essentiels || [], guide: true, rpe: b.rpe !== false, circuit: b.circuit || "", date: today(),
   items: (b.items || []).map(x => Array.isArray(x) ? itemFrom(x[0], x[1]) : {...x, d: x.d ? {...x.d} : null, actif: x.actif !== false})});
 const nextLevel = p => p.serie ? allBanques().find(b => b.serie === p.serie && b.niveau === (p.niveau || 0) + 1) : null;
 const ZONES = [...new Set(Object.values(EXOS).map(e => e.zone || "Autre"))];
@@ -1738,7 +1738,7 @@ const exoOptions = () => ZONES.map(z => `<optgroup label="${esc(z)}">${Object.en
 
 function progText(prog, patient) {
   const items = prog.items.filter(i => i.actif !== false);
-  return `${patient ? "Bonjour,\n\n" : ""}Voici vos exercices à faire à la maison (${prog.titre}) :\n\n${prog.intro ? prog.intro + "\n\n" : ""}${prog.note ? prog.note + "\n\n" : ""}` + items.map((it, i) => { const u = videoUrl(it); return `${i + 1}. ${it.nom} : ${it.dosage}\n   ${it.consigne}${u ? "\n   Vidéo : " + u : ""}`; }).join("\n\n") + `\n\n${prog.consulter || STOP_NOTE}\n\n${(typeof SET !== "undefined" && SET.nom) || ""}`;
+  return `${patient ? "Bonjour,\n\n" : ""}Voici vos exercices à faire à la maison (${prog.titre}) :\n\n${prog.intro ? prog.intro + "\n\n" : ""}${prog.note ? prog.note + "\n\n" : ""}${parseInt(prog.circuit, 10) > 0 ? `En circuit : enchaînez les exercices dans l’ordre, puis recommencez, ${parseInt(prog.circuit, 10)} tours au total.\n\n` : ""}` + items.map((it, i) => { const u = videoUrl(it); return `${i + 1}. ${it.nom} : ${it.dosage}\n   ${it.consigne}${u ? "\n   Vidéo : " + u : ""}`; }).join("\n\n") + `\n\n${prog.consulter || STOP_NOTE}\n\n${(typeof SET !== "undefined" && SET.nom) || ""}`;
 }
 
 /* ---------- PDF (jsPDF + QR, polices Geist embarquées) ---------- */
@@ -1774,6 +1774,17 @@ function progPdf(prog, patient) {
   const kicker = t => { doc.setFont(mono, "normal"); doc.setFontSize(8); mut(); doc.text(t.toUpperCase(), M, y + 1); y += 4.5; };
   if (prog.intro) para(prog.intro, 11, 4);
   if (prog.note) para(prog.note, 11, 4);
+  const tours = Math.max(0, Math.min(6, parseInt(prog.circuit, 10) || 0)), nAct = prog.items.filter(i => i.actif !== false).length;
+  if (tours && nAct) {
+    kicker(`Le circuit · ${tours} tour${tours > 1 ? "s" : ""}`);
+    const r = 4.2, gap = Math.min(16, (X2 - M - 40) / Math.max(1, nAct - 1)), cy = y + r + 1;
+    doc.setDrawColor(11, 12, 12); doc.setLineWidth(0.5);
+    for (let i = 0; i < nAct; i++) { const cx = M + r + i * gap; if (i < nAct - 1) doc.line(cx + r, cy, cx + gap - r, cy); doc.setFillColor(11, 12, 12); doc.circle(cx, cy, r, "F"); doc.setFont(mono, "normal"); doc.setFontSize(9); doc.setTextColor(255, 255, 255); doc.text(String(i + 1), cx, cy + 1.1, {align: "center"}); }
+    const ex = M + r + (nAct - 1) * gap + r; doc.line(ex, cy, ex + 6, cy); doc.line(ex + 6, cy, ex + 6, cy + r + 2.5); doc.line(ex + 6, cy + r + 2.5, M + r, cy + r + 2.5); doc.line(M + r, cy + r + 2.5, M + r, cy + r);
+    doc.setFont(fam, "bold"); doc.setFontSize(15); ink(); doc.text(`× ${tours}`, ex + 10, cy + 2);
+    y += 2 * r + 7;
+    para(`Enchaînez les ${nAct} exercices dans l’ordre, des deux côtés, puis recommencez le circuit : ${tours} tour${tours > 1 ? "s" : ""} au total. Soufflez 1 à 2 minutes entre deux tours.`, 10.5, 4);
+  }
   if (prog.guide !== false && window.PP_GUIDE) {
     kicker("Comment utiliser ce programme");
     window.PP_GUIDE.forEach(([h, t]) => { doc.setFont(fam, "bold"); doc.setFontSize(9.5); ink(); doc.text(h, M, y + 1); y += 4.2; para(t, 9.5, 2.2); });
@@ -1781,7 +1792,7 @@ function progPdf(prog, patient) {
   }
   const ess = (prog.essentiels || []).map(k => prog.items.find(i => i.k === k && i.actif !== false)?.nom).filter(Boolean);
   if (ess.length) { kicker("Si vous manquez de temps"); para("Gardez au moins : " + ess.map(n => "« " + n + " »").join(" et ") + ".", 10, 3); }
-  if (prog.guide !== false) {
+  if (prog.guide !== false && prog.rpe !== false) {
     kicker("Intensité de l’effort recherchée (1 à 10)");
     const bw = (X2 - M) / 10; for (let i = 0; i < 10; i++) { const g = 236 - i * 22; doc.setFillColor(g, g + 2, g); doc.rect(M + i * bw, y, bw - 0.6, 6, "F"); doc.setFont(mono, "normal"); doc.setFontSize(8); if (i >= 5) doc.setTextColor(255, 255, 255); else ink(); doc.text(String(i + 1), M + i * bw + bw / 2, y + 4.1, {align: "center"}); }
     y += 9; doc.setFont(fam, "normal"); doc.setFontSize(8); mut(); doc.text("Très facile", M, y); doc.text("Effort modéré", M + (X2 - M) / 2, y, {align: "center"}); doc.text("Difficulté maximale", X2, y, {align: "right"}); y += 5;
@@ -1887,7 +1898,9 @@ function renderDExo() {
     <details class="ptexts"><summary class="hint">Textes de la première page${p.intro ? "" : " (facultatifs)"}</summary>
       <label class="csec"><span class="lab">PRÉSENTATION DE L’ÉTAPE</span><textarea class="fld" data-f="intro">${esc(p.intro || "")}</textarea></label>
       <label class="csec"><span class="lab">QUAND CONSULTER</span><textarea class="fld" data-f="consulter" placeholder="Vide : avertissement général">${esc(p.consulter || "")}</textarea></label>
-      <label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-f="guide" ${p.guide !== false ? "checked" : ""} style="width:18px;height:18px"> Ajouter « Comment utiliser ce programme » et l’échelle d’effort</label>
+      <label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-f="guide" ${p.guide !== false ? "checked" : ""} style="width:18px;height:18px"> Ajouter « Comment utiliser ce programme »</label>
+      <label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-f="rpe" ${p.rpe !== false ? "checked" : ""} style="width:18px;height:18px"> Ajouter l’échelle d’effort (1 à 10)</label>
+      <label class="csec"><span class="lab">CIRCUIT · NOMBRE DE TOURS (VIDE = SÉRIES CLASSIQUES)</span><input class="fld" type="number" min="0" max="6" inputmode="numeric" data-f="circuit" value="${esc(p.circuit || "")}" style="max-width:120px"></label>
     </details>
     <ul class="pex">${p.items.map((it, j) => `<li class="${it.actif === false ? "off" : ""}" data-j="${j}"><input type="checkbox" class="pchk" data-f="actif" ${it.actif === false ? "" : "checked"} aria-label="Inclure"><div class="pbody"><input class="pname" data-f="nom" value="${esc(it.nom)}" aria-label="Nom"><textarea class="pcons" data-f="consigne" rows="2" aria-label="Consigne">${esc(it.consigne)}</textarea><div class="prow">${it.d ? `<div class="dgrid">${DOSE_F.map(([f, l]) => `<label><span>${l}</span><input data-df="${f}" value="${esc(it.d[f] ?? "")}"></label>`).join("")}<label class="dbil"><input type="checkbox" data-df="b" ${it.d.b ? "checked" : ""}> Des deux côtés</label></div>` : `<input class="fld dos" data-f="dosage" value="${esc(it.dosage)}" placeholder="Dosage" aria-label="Dosage">`}${EXOS[it.k] ? "" : `<input class="fld dos" data-f="video" value="${esc(it.video || "")}" placeholder="Lien vidéo (facultatif)" aria-label="Lien vidéo">`}<span class="pmv"><button type="button" data-mv="-1" aria-label="Monter">↑</button><button type="button" data-mv="1" aria-label="Descendre">↓</button><button type="button" data-rm aria-label="Retirer l’exercice">×</button></span></div></div></li>`).join("")}</ul>
     <div class="row" style="margin-top:8px;gap:8px"><select class="fld bp" data-addx style="max-width:320px"><option value="">+ Ajouter un exercice…</option><option value="__perso">Exercice personnalisé</option>${exoOptions()}</select></div>
