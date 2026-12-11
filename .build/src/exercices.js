@@ -6,8 +6,7 @@ window.PP_GUIDE = [
   ["La douleur", "Avoir un peu mal pendant les exercices ne veut pas dire que vous abîmez quelque chose : la zone est sensible en ce moment, elle ne s’aggrave pas. Le but est d’augmenter petit à petit ce que votre corps supporte, pas d’éviter tout mouvement."],
   ["Les repères", "Une douleur jusqu’à environ 5 sur 10 pendant l’exercice est en général acceptable si elle redescend après la séance. Regardez-la surtout le lendemain : s’il est nettement plus douloureux, réduisez un peu les répétitions, l’amplitude ou la charge à la séance suivante, sans arrêter."],
   ["L’effort", "Les exercices doivent être difficiles mais supportables. Allez lentement, avec un mouvement propre."],
-  ["Au quotidien", "Restez actif. Si une activité réveille trop la douleur, adaptez-la quelque temps plutôt que de l’arrêter."],
-  ["Votre kiné", "Ces repères sont généraux : si votre kiné vous a donné d’autres consignes, suivez les siennes. Dites-lui comment se passent les séances pour qu’il ajuste votre programme."]
+  ["Au quotidien", "Restez actif. Si une activité réveille trop la douleur, adaptez-la quelque temps plutôt que de l’arrêter."]
 ];
 window.PP_EXOS = {
   /* rachis lombaire */
