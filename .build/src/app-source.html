@@ -1607,13 +1607,12 @@ function progPdf(prog, patient) {
   const W = 210, M = 18, X2 = W - M; let y = M;
   const ink = () => doc.setTextColor(11, 12, 12), mut = () => doc.setTextColor(74, 82, 80);
   const header = () => {
-    doc.setFont(fam, "bold"); doc.setFontSize(14); ink(); doc.text(S.nom || "[Prénom Nom]", M, y + 5);
+    doc.setFont(fam, "bold"); doc.setFontSize(14); ink(); doc.text(S.nom || "Raphaël", M, y + 5);
     doc.setFont(fam, "normal"); doc.setFontSize(9); mut();
     doc.text(`Masseur-kinésithérapeute${S.rpps ? " · RPPS " + S.rpps : ""}`, M, y + 10.5);
-    doc.text([S.adr, S.tel].filter(Boolean).join(" · ") || "[Adresse du cabinet] · [Téléphone]", M, y + 15);
-    doc.text(`${S.ville || "[Ville]"}, le ${fmtD(today())}`, X2, y + 5, {align: "right"});
+    doc.text(`${S.ville || "Bordeaux"}, le ${fmtD(today())}`, X2, y + 5, {align: "right"});
     if (patient) doc.text(`Pour ${patient}`, X2, y + 10.5, {align: "right"});
-    doc.setDrawColor(11, 12, 12); doc.setLineWidth(0.4); doc.line(M, y + 19, X2, y + 19); y += 27;
+    doc.setDrawColor(11, 12, 12); doc.setLineWidth(0.4); doc.line(M, y + 15, X2, y + 15); y += 23;
   };
   const footer = () => { const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont(fam, "normal"); doc.setFontSize(8); mut(); doc.text("Programme établi par votre masseur-kinésithérapeute.", M, 287); doc.text(`${i} / ${n}`, X2, 287, {align: "right"}); } };
   header();
