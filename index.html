@@ -296,7 +296,7 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .bp{min-height:40px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font:14px Geist,sans-serif;padding:0 14px;flex:1 1 160px}
 .dtabs{max-width:460px;margin:0 0 18px;background:var(--surf)}
 .pex{list-style:none;margin:10px 0 0;padding:0}
-.ptitle{width:100%;border:0;border-bottom:1px dashed transparent;background:transparent;color:var(--ink);font:500 22px Geist,sans-serif;letter-spacing:-.02em;padding:2px 0}
+.ptitle{width:100%;border:0;border-bottom:1px dashed transparent;background:transparent;color:var(--ink);font:500 clamp(17px,4.6vw,22px) Geist,sans-serif;letter-spacing:-.02em;padding:2px 0}
 .ptitle:focus,.pname:focus{outline:none;border-bottom-color:var(--ink)}
 .pnote{width:100%;min-height:44px;border:1px dashed var(--line);border-radius:10px;background:transparent;color:var(--ink);font:14px/1.45 Geist,sans-serif;padding:8px 10px;margin:8px 0 0;resize:vertical}
 .pex li{display:grid!important;grid-template-columns:28px 1fr!important;gap:10px!important}
@@ -307,6 +307,13 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .pcons:focus{border-color:var(--line);background:var(--bg);color:var(--ink);outline:none}
 .prow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
 .prow .dos{flex:1 1 160px;width:auto}
+.dgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:1 1 100%}
+.dgrid label{display:flex;flex-direction:column;font:11px "Geist Mono",monospace;color:var(--mut);gap:2px}
+.dgrid input:not([type=checkbox]){min-height:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:13px Geist,sans-serif;padding:4px 8px;width:100%}
+.dgrid .dbil{flex-direction:row;align-items:center;gap:6px;grid-column:span 2}
+.dgrid .dbil input{width:18px;height:18px}
+@media (max-width:520px){.dgrid input:not([type=checkbox]){min-height:34px;font-size:12.5px;padding:3px 6px}.dgrid label{font-size:10px}}
+.ptexts{margin:8px 0 0}.ptexts summary{cursor:pointer}.ptexts .csec{margin:8px 0}
 .pmv{display:flex;gap:4px;margin-left:auto}
 .pmv button{min-width:38px;min-height:38px;border:1px solid var(--line);border-radius:10px;background:var(--surf);color:var(--ink);font:15px Geist,sans-serif;cursor:pointer}
 .pex li.off .pname,.pex li.off .pcons{opacity:.45;text-decoration:line-through}
@@ -1683,15 +1690,18 @@ const saveMesProg = l => { try { LS.setItem(MKEY, JSON.stringify(l)); } catch (e
 const allBanques = () => [...BANQUES, ...mesProg().map(b => ({...b, perso: true}))];
 const SITE = () => { const s = (typeof SET !== "undefined" && SET.site || "").trim(); if (s) return s.endsWith("/") ? s : s + "/"; return /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname) ? new URL("./", location.href).href : "https://rael24.github.io/physioplus/"; };
 const videoUrl = it => it.video ? it.video : (EXOS[it.k] ? SITE() + "v/?e=" + it.k : "");
-const itemFrom = (k, dos) => ({k, nom: EXOS[k]?.nom || k, consigne: EXOS[k]?.consigne || "", dosage: dos || "", actif: true});
-const instBanque = b => ({id: (b.id || "prog") + "-" + Date.now().toString(36), banque: b.id, titre: b.titre, note: b.note || "", date: today(),
-  items: (b.items || []).map(x => Array.isArray(x) ? itemFrom(x[0], x[1]) : {...x, actif: x.actif !== false})});
+const DOSE_F = [["s", "Séries"], ["r", "Rép."], ["du", "Durée"], ["t", "Tempo"], ["p", "Repos"], ["c", "Charge"], ["f", "Fréquence"]];
+const fmtDose = d => !d ? "" : [d.s && !(+d.s === 1 && !d.r) && `${d.s} série${+d.s > 1 ? "s" : ""}`, d.r && (/^\d+$/.test(String(d.r)) ? `${d.r} répétitions` : d.r), d.du && ((d.r || +d.s > 1) ? `${d.du} chacune` : d.du), d.t && `tempo ${d.t}`, d.p && `repos ${d.p}`, d.c, d.f, d.b && "des deux côtés"].filter(Boolean).join(" · ");
+const itemFrom = (k, dos) => { const d = dos && typeof dos === "object" ? {...dos} : null; return {k, nom: EXOS[k]?.nom || k, consigne: EXOS[k]?.consigne || "", d, dosage: d ? fmtDose(d) : (dos || ""), actif: true}; };
+const instBanque = b => ({id: (b.id || "prog") + "-" + Date.now().toString(36), banque: b.id, serie: b.serie || "", niveau: b.niveau || 0, titre: b.titre, note: b.note || "", intro: b.intro || "", passage: b.passage || "", consulter: b.consulter || "", essentiels: b.essentiels || [], guide: true, date: today(),
+  items: (b.items || []).map(x => Array.isArray(x) ? itemFrom(x[0], x[1]) : {...x, d: x.d ? {...x.d} : null, actif: x.actif !== false})});
+const nextLevel = p => p.serie ? allBanques().find(b => b.serie === p.serie && b.niveau === (p.niveau || 0) + 1) : null;
 const ZONES = [...new Set(Object.values(EXOS).map(e => e.zone || "Autre"))];
 const exoOptions = () => ZONES.map(z => `<optgroup label="${esc(z)}">${Object.entries(EXOS).filter(([, e]) => (e.zone || "Autre") === z).map(([k, e]) => `<option value="${k}">${esc(e.nom)}</option>`).join("")}</optgroup>`).join("");
 
 function progText(prog, patient) {
   const items = prog.items.filter(i => i.actif !== false);
-  return `${patient ? "Bonjour,\n\n" : ""}Voici vos exercices à faire à la maison (${prog.titre}) :\n\n${prog.note ? prog.note + "\n\n" : ""}` + items.map((it, i) => { const u = videoUrl(it); return `${i + 1}. ${it.nom} : ${it.dosage}\n   ${it.consigne}${u ? "\n   Vidéo : " + u : ""}`; }).join("\n\n") + `\n\n${STOP_NOTE}\n\n${(typeof SET !== "undefined" && SET.nom) || ""}`;
+  return `${patient ? "Bonjour,\n\n" : ""}Voici vos exercices à faire à la maison (${prog.titre}) :\n\n${prog.intro ? prog.intro + "\n\n" : ""}${prog.note ? prog.note + "\n\n" : ""}` + items.map((it, i) => { const u = videoUrl(it); return `${i + 1}. ${it.nom} : ${it.dosage}\n   ${it.consigne}${u ? "\n   Vidéo : " + u : ""}`; }).join("\n\n") + `${prog.passage ? "\n\nPasser à l’étape suivante : " + prog.passage : ""}\n\n${prog.consulter || STOP_NOTE}\n\n${(typeof SET !== "undefined" && SET.nom) || ""}`;
 }
 
 /* ---------- PDF (jsPDF + QR, polices Geist embarquées) ---------- */
@@ -1724,23 +1734,40 @@ function progPdf(prog, patient) {
   header();
   doc.setFont(fam, "bold"); doc.setFontSize(19); ink(); doc.text("Vos exercices à la maison", M, y); y += 6;
   doc.setFont(mono, "normal"); doc.setFontSize(8.5); mut(); doc.text(`${prog.titre}${prog.date ? " · remis le " + fmtD(prog.date) : ""}`.toUpperCase(), M, y); y += 7;
-  if (prog.note) { doc.setFont(fam, "normal"); doc.setFontSize(11); ink(); const l = doc.splitTextToSize(prog.note, X2 - M); doc.text(l, M, y + 1); y += l.length * 5 + 4; }
+  const para = (t, size, gap) => { doc.setFont(fam, "normal"); doc.setFontSize(size); ink(); const l = doc.splitTextToSize(t, X2 - M); if (y + l.length * size * 0.45 > 280) { doc.addPage(); y = M; header(); } doc.text(l, M, y + 1); y += l.length * size * 0.43 + (gap || 3); };
+  const kicker = t => { doc.setFont(mono, "normal"); doc.setFontSize(8); mut(); doc.text(t.toUpperCase(), M, y + 1); y += 4.5; };
+  if (prog.intro) para(prog.intro, 11, 4);
+  if (prog.note) para(prog.note, 11, 4);
+  if (prog.guide !== false && window.PP_GUIDE) {
+    kicker("Comment utiliser ce programme");
+    window.PP_GUIDE.forEach(([h, t]) => { doc.setFont(fam, "bold"); doc.setFontSize(9.5); ink(); doc.text(h, M, y + 1); y += 4.2; para(t, 9.5, 2.2); });
+    y += 1;
+  }
+  const ess = (prog.essentiels || []).map(k => prog.items.find(i => i.k === k && i.actif !== false)?.nom).filter(Boolean);
+  if (ess.length) { kicker("Si vous manquez de temps"); para("Gardez au moins : " + ess.map(n => "« " + n + " »").join(" et ") + ".", 10, 3); }
+  if (prog.passage) { kicker("Passer à l’étape suivante"); para(prog.passage + " Trop difficile : revenez à l’étape précédente.", 10, 3); }
+  if (prog.guide !== false) {
+    kicker("Intensité de l’effort recherchée (1 à 10)");
+    const bw = (X2 - M) / 10; for (let i = 0; i < 10; i++) { const g = 236 - i * 22; doc.setFillColor(g, g + 2, g); doc.rect(M + i * bw, y, bw - 0.6, 6, "F"); doc.setFont(mono, "normal"); doc.setFontSize(8); if (i >= 5) doc.setTextColor(255, 255, 255); else ink(); doc.text(String(i + 1), M + i * bw + bw / 2, y + 4.1, {align: "center"}); }
+    y += 9; doc.setFont(fam, "normal"); doc.setFontSize(8); mut(); doc.text("Très facile", M, y); doc.text("Effort modéré", M + (X2 - M) / 2, y, {align: "center"}); doc.text("Difficulté maximale", X2, y, {align: "right"}); y += 5;
+  }
   const items = prog.items.filter(i => i.actif !== false), QS = 24, TX = M + 11, TW = X2 - TX - QS - 6;
   items.forEach((it, i) => {
     doc.setFont(fam, "normal"); doc.setFontSize(11); const cons = doc.splitTextToSize(it.consigne || "", TW);
     doc.setFont(fam, "bold"); doc.setFontSize(13); const nm = doc.splitTextToSize(it.nom || "", TW);
-    const url = videoUrl(it), h = Math.max(nm.length * 5.6 + cons.length * 5 + (it.dosage ? 10 : 2), url ? QS + 6 : 0) + 6;
+    doc.setFont(mono, "normal"); doc.setFontSize(9.5); const dlines = it.dosage ? doc.splitTextToSize(it.dosage, TW - 5).length : 0;
+    const url = videoUrl(it), h = Math.max(nm.length * 5.6 + cons.length * 5 + (dlines ? dlines * 4.1 + 6 : 2), url ? QS + 6 : 0) + 6;
     if (y + h > 278) { doc.addPage(); y = M; header(); }
     doc.setDrawColor(229, 231, 227); doc.setLineWidth(0.3); doc.line(M, y, X2, y); y += 6;
     const y0 = y;
     doc.setFont(mono, "normal"); doc.setFontSize(12); ink(); doc.text(String(i + 1).padStart(2, "0"), M, y + 4);
     doc.setFont(fam, "bold"); doc.setFontSize(13); doc.text(nm, TX, y + 4); y += nm.length * 5.6 + 1.5;
     doc.setFont(fam, "normal"); doc.setFontSize(11); doc.text(cons, TX, y + 3.5); y += cons.length * 5;
-    if (it.dosage) { doc.setFont(mono, "normal"); doc.setFontSize(9.5); const tw = doc.getTextWidth(it.dosage) + 5; doc.setDrawColor(11, 12, 12); doc.setLineWidth(0.35); doc.roundedRect(TX, y + 1.5, Math.min(tw, TW), 6.2, 1.4, 1.4, "S"); doc.text(it.dosage, TX + 2.5, y + 5.8); y += 9; }
+    if (it.dosage) { doc.setFont(mono, "normal"); doc.setFontSize(9.5); const dl = doc.splitTextToSize(it.dosage, TW - 5), tw = Math.min(TW, Math.max(...dl.map(l => doc.getTextWidth(l))) + 5), dh = dl.length * 4.1 + 2.3; doc.setDrawColor(11, 12, 12); doc.setLineWidth(0.35); doc.roundedRect(TX, y + 1.5, tw, dh, 1.4, 1.4, "S"); doc.text(dl, TX + 2.5, y + 5.6); y += dh + 3; }
     if (url) { drawQR(doc, url, X2 - QS, y0, QS); doc.setFont(mono, "normal"); doc.setFontSize(7); mut(); doc.text("VIDÉO", X2 - QS / 2, y0 + QS + 3.5, {align: "center"}); }
     y = Math.max(y, y0 + (url ? QS + 5 : 0)) + 2;
   });
-  doc.setFont(fam, "normal"); doc.setFontSize(10); const sl = doc.splitTextToSize(STOP_NOTE, X2 - M - 8), sh = sl.length * 4.6 + 7;
+  doc.setFont(fam, "normal"); doc.setFontSize(10); const sl = doc.splitTextToSize(prog.consulter ? "Quand consulter : " + prog.consulter : STOP_NOTE, X2 - M - 8), sh = sl.length * 4.6 + 7;
   if (y + sh + 6 > 280) { doc.addPage(); y = M; header(); }
   y += 4; doc.setDrawColor(194, 65, 12); doc.setLineWidth(0.5); doc.roundedRect(M, y, X2 - M, sh, 2, 2, "S"); doc.setTextColor(194, 65, 12); doc.text(sl, M + 4, y + 5.8);
   footer();
@@ -1786,7 +1813,7 @@ const fileSafe = s => norm(s).replace(/ /g, "-") || "document";
 
 /* ---------- onglet Exercices ---------- */
 function bankCard(b) {
-  return `<div class="card bank" data-b="${esc(b.id)}"><div class="aghead"><div><p class="lab" style="margin:0">${esc((b.perso ? "MON PROGRAMME TYPE" : b.fiche || "").toUpperCase())}</p><h2>${esc(b.titre)}</h2></div></div>${b.desc ? `<p class="hint" style="margin:2px 0 8px">${esc(b.desc)}</p>` : ""}<ol class="exl">${b.items.map(x => { const [k, d] = Array.isArray(x) ? x : [x.k, x.dosage]; const nm = Array.isArray(x) ? EXOS[k]?.nom : x.nom; return `<li><b>${esc(nm || k)}</b> <span class="mono">${esc(d || "")}</span></li>`; }).join("")}</ol><div class="row" style="margin:12px 0 0;gap:8px"><input class="fld bp" list="patList" placeholder="Patient" autocomplete="off"><button class="btn sm main" type="button" data-bact="add">Ajouter au dossier</button><button class="btn sm" type="button" data-bact="pdf">PDF sans nom</button>${b.perso ? `<button class="btn sm" type="button" data-bact="del">Supprimer</button>` : ""}</div><p class="hint" data-bs></p></div>`;
+  return `<div class="card bank" data-b="${esc(b.id)}"><div class="aghead"><div><p class="lab" style="margin:0">${esc((b.perso ? "MON PROGRAMME TYPE" : b.fiche || "").toUpperCase())}</p><h2>${esc(b.titre)}</h2></div></div>${b.desc ? `<p class="hint" style="margin:2px 0 8px">${esc(b.desc)}</p>` : ""}<ol class="exl">${b.items.map(x => { const [k, d] = Array.isArray(x) ? x : [x.k, x.d || x.dosage]; const nm = Array.isArray(x) ? EXOS[k]?.nom : x.nom; return `<li><b>${esc(nm || k)}</b> <span class="mono">${esc(typeof d === "object" ? fmtDose(d) : d || "")}</span></li>`; }).join("")}</ol><div class="row" style="margin:12px 0 0;gap:8px"><input class="fld bp" list="patList" placeholder="Patient" autocomplete="off"><button class="btn sm main" type="button" data-bact="add">Ajouter au dossier</button><button class="btn sm" type="button" data-bact="pdf">PDF sans nom</button>${b.perso ? `<button class="btn sm" type="button" data-bact="del">Supprimer</button>` : ""}</div><p class="hint" data-bs></p></div>`;
 }
 function renderExoTab() {
   const q = norm($("exoQ").value);
@@ -1822,9 +1849,15 @@ function renderDExo() {
   $("dExoList").innerHTML = ps.length ? ps.map((p, i) => `<section class="block prog" data-pi="${i}">
     <div class="wavebar"><div style="flex:1"><p class="lab" style="margin:0">REMIS LE ${fmtD(p.date)}</p><input class="ptitle" data-f="titre" value="${esc(p.titre)}" aria-label="Titre du programme"></div><button class="btn sm" type="button" data-pact="del">Retirer</button></div>
     <textarea class="pnote" data-f="note" placeholder="Note pour le patient (facultatif) : objectif, fréquence, conseil…">${esc(p.note || "")}</textarea>
-    <ul class="pex">${p.items.map((it, j) => `<li class="${it.actif === false ? "off" : ""}" data-j="${j}"><input type="checkbox" class="pchk" data-f="actif" ${it.actif === false ? "" : "checked"} aria-label="Inclure"><div class="pbody"><input class="pname" data-f="nom" value="${esc(it.nom)}" aria-label="Nom"><textarea class="pcons" data-f="consigne" rows="2" aria-label="Consigne">${esc(it.consigne)}</textarea><div class="prow"><input class="fld dos" data-f="dosage" value="${esc(it.dosage)}" placeholder="Dosage" aria-label="Dosage">${EXOS[it.k] ? "" : `<input class="fld dos" data-f="video" value="${esc(it.video || "")}" placeholder="Lien vidéo (facultatif)" aria-label="Lien vidéo">`}<span class="pmv"><button type="button" data-mv="-1" aria-label="Monter">↑</button><button type="button" data-mv="1" aria-label="Descendre">↓</button><button type="button" data-rm aria-label="Retirer l’exercice">×</button></span></div></div></li>`).join("")}</ul>
+    <details class="ptexts"><summary class="hint">Textes de la première page${p.intro ? "" : " (facultatifs)"}</summary>
+      <label class="csec"><span class="lab">PRÉSENTATION DE L’ÉTAPE</span><textarea class="fld" data-f="intro">${esc(p.intro || "")}</textarea></label>
+      <label class="csec"><span class="lab">PASSER À L’ÉTAPE SUIVANTE</span><textarea class="fld" data-f="passage">${esc(p.passage || "")}</textarea></label>
+      <label class="csec"><span class="lab">QUAND CONSULTER</span><textarea class="fld" data-f="consulter" placeholder="Vide : avertissement général">${esc(p.consulter || "")}</textarea></label>
+      <label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-f="guide" ${p.guide !== false ? "checked" : ""} style="width:18px;height:18px"> Ajouter « Comment utiliser ce programme » et l’échelle d’effort</label>
+    </details>
+    <ul class="pex">${p.items.map((it, j) => `<li class="${it.actif === false ? "off" : ""}" data-j="${j}"><input type="checkbox" class="pchk" data-f="actif" ${it.actif === false ? "" : "checked"} aria-label="Inclure"><div class="pbody"><input class="pname" data-f="nom" value="${esc(it.nom)}" aria-label="Nom"><textarea class="pcons" data-f="consigne" rows="2" aria-label="Consigne">${esc(it.consigne)}</textarea><div class="prow">${it.d ? `<div class="dgrid">${DOSE_F.map(([f, l]) => `<label><span>${l}</span><input data-df="${f}" value="${esc(it.d[f] ?? "")}"></label>`).join("")}<label class="dbil"><input type="checkbox" data-df="b" ${it.d.b ? "checked" : ""}> Des deux côtés</label></div>` : `<input class="fld dos" data-f="dosage" value="${esc(it.dosage)}" placeholder="Dosage" aria-label="Dosage">`}${EXOS[it.k] ? "" : `<input class="fld dos" data-f="video" value="${esc(it.video || "")}" placeholder="Lien vidéo (facultatif)" aria-label="Lien vidéo">`}<span class="pmv"><button type="button" data-mv="-1" aria-label="Monter">↑</button><button type="button" data-mv="1" aria-label="Descendre">↓</button><button type="button" data-rm aria-label="Retirer l’exercice">×</button></span></div></div></li>`).join("")}</ul>
     <div class="row" style="margin-top:8px;gap:8px"><select class="fld bp" data-addx style="max-width:320px"><option value="">+ Ajouter un exercice…</option><option value="__perso">Exercice personnalisé</option>${exoOptions()}</select></div>
-    <div class="row" style="margin-top:12px;gap:8px"><button class="btn sm main" type="button" data-pact="pdf">PDF avec QR codes</button><button class="btn sm" type="button" data-pact="mail">Préparer l’e-mail</button><button class="btn sm" type="button" data-pact="copy">Copier le texte</button><button class="btn sm" type="button" data-pact="tpl">Enregistrer comme programme type</button></div><p class="hint" data-ps></p><div data-pm></div></section>`).join("")
+    <div class="row" style="margin-top:12px;gap:8px"><button class="btn sm main" type="button" data-pact="pdf">PDF avec QR codes</button><button class="btn sm" type="button" data-pact="mail">Préparer l’e-mail</button><button class="btn sm" type="button" data-pact="copy">Copier le texte</button><button class="btn sm" type="button" data-pact="tpl">Enregistrer comme programme type</button>${nextLevel(p) ? `<button class="btn sm volt" type="button" data-pact="next">Passer au niveau ${(p.niveau || 0) + 1}</button>` : ""}</div><p class="hint" data-ps></p><div data-pm></div></section>`).join("")
     : `<p class="empty">Aucun programme pour ce patient. Ajoute un programme type ou un programme vide, puis adapte-le : coche, décoche, change l’ordre, les consignes et les dosages.</p>`;
 }
 $("dExoAdd").addEventListener("change", () => {
@@ -1834,7 +1867,10 @@ $("dExoAdd").addEventListener("change", () => {
 });
 let pSaveT = null;
 function progEdit(e) {
-  const sec = e.target.closest("[data-pi]"); const f = e.target.dataset?.f; if (!sec || !f) return;
+  const sec = e.target.closest("[data-pi]"); if (!sec) return;
+  const df = e.target.dataset?.df;
+  if (df) { const st = load(), it = st.programmes[+sec.dataset.pi].items[+e.target.closest("li[data-j]").dataset.j]; it.d ||= {}; it.d[df] = e.target.type === "checkbox" ? e.target.checked : e.target.value.trim(); it.dosage = fmtDose(it.d); save(st); return; }
+  const f = e.target.dataset?.f; if (!f) return;
   const st = load(), p = st.programmes[+sec.dataset.pi], li = e.target.closest("li[data-j]");
   const val = e.target.type === "checkbox" ? e.target.checked : e.target.value;
   if (li) { p.items[+li.dataset.j][f] = val; if (f === "actif") li.classList.toggle("off", !val); } else p[f] = val;
@@ -1845,8 +1881,8 @@ $("dExoList").addEventListener("change", e => {
   const sel = e.target.closest("[data-addx]");
   if (sel) {
     const sec = sel.closest("[data-pi]"), st = load(), p = st.programmes[+sec.dataset.pi];
-    if (sel.value === "__perso") p.items.push({k: "perso-" + Date.now().toString(36), nom: "Nouvel exercice", consigne: "", dosage: "", actif: true, video: ""});
-    else if (sel.value) p.items.push(itemFrom(sel.value, "3 × 10"));
+    if (sel.value === "__perso") p.items.push({k: "perso-" + Date.now().toString(36), nom: "Nouvel exercice", consigne: "", d: {s: 3, r: 10}, dosage: fmtDose({s: 3, r: 10}), actif: true, video: ""});
+    else if (sel.value) p.items.push(itemFrom(sel.value, {s: 3, r: 10, f: "tous les jours"}));
     save(st); renderDExo(); return;
   }
   progEdit(e);
@@ -1860,7 +1896,8 @@ $("dExoList").addEventListener("click", e => {
   if (a === "pdf") sharePdf(p, who(), msg);
   if (a === "copy") copyText(progText(p, who()), msg);
   if (a === "mail") mailBox(sec.querySelector("[data-pm]"), "Vos exercices à la maison", progText(p, who()), msg);
-  if (a === "tpl") { const l = mesProg(); l.push({id: "perso-" + Date.now().toString(36), titre: p.titre, desc: "", note: p.note || "", items: p.items.filter(x => x.actif !== false).map(x => ({k: x.k, nom: x.nom, consigne: x.consigne, dosage: x.dosage, video: x.video || ""}))}); saveMesProg(l); msg.textContent = "Enregistré dans Exercices → programmes types (perso)."; }
+  if (a === "next") { const nb = nextLevel(p); if (!nb) return; st.programmes.push(instBanque(nb)); save(st); renderDExo(); $("dExoList").lastElementChild?.scrollIntoView({behavior: "smooth", block: "start"}); return; }
+  if (a === "tpl") { const l = mesProg(); l.push({id: "perso-" + Date.now().toString(36), titre: p.titre, desc: "", note: p.note || "", intro: p.intro || "", passage: p.passage || "", consulter: p.consulter || "", essentiels: p.essentiels || [], items: p.items.filter(x => x.actif !== false).map(x => ({k: x.k, nom: x.nom, consigne: x.consigne, d: x.d || null, dosage: x.dosage, video: x.video || ""}))}); saveMesProg(l); msg.textContent = "Enregistré dans Exercices → programmes types (perso)."; }
 });
 
 /* ---------- dossier : sous-onglets ---------- */
