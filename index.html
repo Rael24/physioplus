@@ -563,6 +563,7 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
     <div class="card"><h2>Dictée vocale</h2><p class="hint" style="margin:0 0 8px" id="dvState">Vérification…</p>
       <div class="row" style="gap:8px;margin:0"><button class="btn main" id="dvInstall" type="button" hidden>Installer la dictée française sur cet appareil</button></div>
       <label class="hint" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="dvCloud" style="width:20px;height:20px;flex:none;margin-top:1px"><span>Si la dictée sur l’appareil n’est pas disponible, autoriser la dictée par les serveurs de Google (le son part chez Google, comme avec le micro du clavier).</span></label></div>
+    <div class="card"><h2>Mise à jour de l’appli</h2><p class="hint" style="margin:0 0 12px" id="updInfo">Version installée : …</p><button class="btn sm main" type="button" id="updBtn">Mettre à jour maintenant</button><p class="hint" id="updMsg" style="margin:8px 0 0"></p></div>
     <div class="card" id="secCard" hidden><h2>Sécurité et sauvegarde</h2><p class="hint" style="margin:0 0 12px">Tes dossiers sont chiffrés sur cet appareil avec ton code. La sauvegarde est un fichier chiffré avec ce même code : c’est elle qui sert à passer les dossiers de la tablette au téléphone ou à l’ordinateur. Transfère-la de préférence par câble ou partage direct (Quick Share).</p>
       <div class="row" style="gap:8px;margin:0"><button class="btn main" id="bkExport" type="button">Créer une sauvegarde chiffrée</button><button class="btn" id="bkShare" type="button" hidden>Envoyer la sauvegarde</button><button class="btn" id="bkLock" type="button">Verrouiller maintenant</button></div>
       <p class="hint" id="bkLast"></p>
@@ -1844,6 +1845,22 @@ async function sharePdf(prog, patient, msgEl, mode) {
   blobDownload(name, file, "application/pdf"); msgEl.textContent = "PDF téléchargé (dossier Téléchargements).";
 }
 
+
+/* ---------- mise à jour de l'appli ---------- */
+(async () => {
+  const info = $("updInfo"); if (!info) return;
+  let loc = "", onl = "";
+  try { loc = ((await caches.keys()).find(k => k.startsWith("physioplus-")) || "").replace("physioplus-", ""); } catch (e) {}
+  try { const t = await (await fetch("sw.js", {cache: "no-store"})).text(); onl = (t.match(/physioplus-([0-9a-f]+)/) || [])[1] || ""; } catch (e) {}
+  info.textContent = `Version installée : ${loc || "inconnue"} · en ligne : ${onl || "hors connexion"}${loc && onl ? (loc === onl ? " · à jour" : " · mise à jour disponible") : ""}`;
+})();
+$("updBtn")?.addEventListener("click", async () => {
+  $("updMsg").textContent = "Mise à jour…";
+  try { const r = await fetch("index.html", {cache: "no-store"}); if (!r.ok) throw 0; } catch (e) { $("updMsg").textContent = "Pas de connexion : réessaie connecté à internet. Tes données ne sont pas touchées."; return; }
+  try { for (const g of await navigator.serviceWorker.getRegistrations()) await g.unregister(); } catch (e) {}
+  try { for (const k of await caches.keys()) await caches.delete(k); } catch (e) {}
+  location.reload();
+});
 /* ---------- documents imprimables (DA, sans nom d'app) ---------- */
 const DOC_CSS = `@page{size:A4;margin:16mm 18mm}*{box-sizing:border-box}body{margin:0;background:#fff;color:#0B0C0C;font:11.5pt/1.5 Geist,system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:174mm;margin:0 auto;padding:12mm 0}.hd{display:flex;justify-content:space-between;gap:24px;border-bottom:1.5px solid #0B0C0C;padding-bottom:12px;margin-bottom:18px}.hd .p{font-weight:500;font-size:15pt;letter-spacing:-.03em;margin:0}.hd .s{margin:4px 0 0;font-size:10pt}.hd .r{text-align:right;font-size:10pt}h1{font-weight:500;font-size:19pt;letter-spacing:-.03em;margin:0}.sub{font:9.5pt "Geist Mono",ui-monospace,monospace;letter-spacing:.04em;color:#4A5250;margin:4px 0 18px;text-transform:uppercase}.k{font:9pt "Geist Mono",ui-monospace,monospace;letter-spacing:.06em;color:#4A5250;text-transform:uppercase;margin:16px 0 4px}p{margin:0 0 8px}table{width:100%;border-collapse:collapse;font-size:10.5pt;margin-top:4px}th,td{padding:6px 0;border-bottom:1px solid #E5E7E3;text-align:right}th:first-child,td:first-child{text-align:left}th{border-bottom:1px solid #0B0C0C;font-weight:500}.ft{display:flex;justify-content:space-between;align-items:flex-end;margin-top:28px;font-size:9.5pt;color:#4A5250}.ft b{color:#0B0C0C;font-weight:500;font-size:11pt}.ex{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:12px 0;border-top:1px solid #E5E7E3;break-inside:avoid}.ex .n{font:500 13pt "Geist Mono",monospace}.ex h2{font-weight:500;font-size:14pt;letter-spacing:-.02em;margin:0 0 4px}.ex .d{display:inline-block;border:1.5px solid #0B0C0C;border-radius:6px;padding:1px 8px;font:500 10.5pt "Geist Mono",monospace;margin-top:6px}.big p{font-size:12.5pt}.stop{border:1.5px solid #C2410C;color:#C2410C;border-radius:8px;padding:8px 12px;margin-top:16px;font-size:10.5pt}@media screen{body{background:#ECEDE9}main{background:#fff;padding:16mm 18mm;margin:24px auto;max-width:210mm;min-height:297mm}}`;
 function docHead() {
