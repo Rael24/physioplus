@@ -1772,14 +1772,14 @@ function progPdf(prog, patient) {
   footer();
   return doc.output("blob");
 }
-async function sharePdf(prog, patient, msgEl) {
+async function sharePdf(prog, patient, msgEl, mode) {
   if (!window.jspdf || !window.qrcode) { msgEl.textContent = "Module PDF non chargé : rouvre l’app connecté à internet une fois."; return; }
   const name = `exercices-${fileSafe(patient || prog.titre)}-${today()}.pdf`;
   const file = new File([progPdf(prog, patient)], name, {type: "application/pdf"});
-  if (navigator.canShare && navigator.canShare({files: [file]})) {
+  if (mode !== "download" && navigator.canShare && navigator.canShare({files: [file]})) {
     try { await navigator.share({files: [file], title: "Vos exercices"}); msgEl.textContent = "PDF partagé."; return; } catch (e) { if (e.name === "AbortError") { msgEl.textContent = ""; return; } }
   }
-  blobDownload(name, file, "application/pdf"); msgEl.textContent = "PDF téléchargé.";
+  blobDownload(name, file, "application/pdf"); msgEl.textContent = "PDF téléchargé (dossier Téléchargements).";
 }
 
 /* ---------- documents imprimables (DA, sans nom d'app) ---------- */
@@ -1812,7 +1812,7 @@ const fileSafe = s => norm(s).replace(/ /g, "-") || "document";
 
 /* ---------- onglet Exercices ---------- */
 function bankCard(b) {
-  return `<div class="card bank" data-b="${esc(b.id)}"><div class="aghead"><div><p class="lab" style="margin:0">${esc((b.perso ? "MON PROGRAMME TYPE" : b.fiche || "").toUpperCase())}</p><h2>${esc(b.titre)}</h2></div></div>${b.desc ? `<p class="hint" style="margin:2px 0 8px">${esc(b.desc)}</p>` : ""}<ol class="exl">${b.items.map(x => { const [k, d] = Array.isArray(x) ? x : [x.k, x.d || x.dosage]; const nm = Array.isArray(x) ? EXOS[k]?.nom : x.nom; return `<li><b>${esc(nm || k)}</b> <span class="mono">${esc(typeof d === "object" ? fmtDose(d) : d || "")}</span></li>`; }).join("")}</ol><div class="row" style="margin:12px 0 0;gap:8px"><input class="fld bp" list="patList" placeholder="Patient" autocomplete="off"><button class="btn sm main" type="button" data-bact="add">Ajouter au dossier</button><button class="btn sm" type="button" data-bact="pdf">PDF sans nom</button>${b.perso ? `<button class="btn sm" type="button" data-bact="del">Supprimer</button>` : ""}</div><p class="hint" data-bs></p></div>`;
+  return `<div class="card bank" data-b="${esc(b.id)}"><div class="aghead"><div><p class="lab" style="margin:0">${esc((b.perso ? "MON PROGRAMME TYPE" : b.fiche || "").toUpperCase())}</p><h2>${esc(b.titre)}</h2></div></div>${b.desc ? `<p class="hint" style="margin:2px 0 8px">${esc(b.desc)}</p>` : ""}<ol class="exl">${b.items.map(x => { const [k, d] = Array.isArray(x) ? x : [x.k, x.d || x.dosage]; const nm = Array.isArray(x) ? EXOS[k]?.nom : x.nom; return `<li><b>${esc(nm || k)}</b> <span class="mono">${esc(typeof d === "object" ? fmtDose(d) : d || "")}</span></li>`; }).join("")}</ol><div class="row" style="margin:12px 0 0;gap:8px"><input class="fld bp" list="patList" placeholder="Patient" autocomplete="off"><button class="btn sm main" type="button" data-bact="add">Ajouter au dossier</button><button class="btn sm" type="button" data-bact="pdf">Télécharger le PDF sans nom</button>${b.perso ? `<button class="btn sm" type="button" data-bact="del">Supprimer</button>` : ""}</div><p class="hint" data-bs></p></div>`;
 }
 function renderExoTab() {
   const q = norm($("exoQ").value);
@@ -1825,7 +1825,7 @@ $("exoQ").addEventListener("input", renderExoTab);
 $("exoBanks").addEventListener("click", e => {
   const btn = e.target.closest("[data-bact]"); if (!btn) return;
   const card = btn.closest("[data-b]"), b = allBanques().find(x => x.id === card.dataset.b), msg = card.querySelector("[data-bs]");
-  if (btn.dataset.bact === "pdf") { sharePdf(instBanque(b), "", msg); return; }
+  if (btn.dataset.bact === "pdf") { sharePdf(instBanque(b), "", msg, "download"); return; }
   if (btn.dataset.bact === "del") { if (!btn.dataset.armed) { btn.dataset.armed = "1"; btn.textContent = "Toucher encore pour supprimer"; setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = "Supprimer"; } }, 3000); return; } saveMesProg(mesProg().filter(x => x.id !== b.id)); renderExoTab(); return; }
   const name = card.querySelector(".bp").value.trim(); const pt = patients().find(p => norm(ptName(p)) === norm(name));
   if (!pt) { msg.textContent = "Choisis un patient de la liste (il doit avoir un dossier)."; card.querySelector(".bp").focus(); return; }
@@ -1855,7 +1855,7 @@ function renderDExo() {
     </details>
     <ul class="pex">${p.items.map((it, j) => `<li class="${it.actif === false ? "off" : ""}" data-j="${j}"><input type="checkbox" class="pchk" data-f="actif" ${it.actif === false ? "" : "checked"} aria-label="Inclure"><div class="pbody"><input class="pname" data-f="nom" value="${esc(it.nom)}" aria-label="Nom"><textarea class="pcons" data-f="consigne" rows="2" aria-label="Consigne">${esc(it.consigne)}</textarea><div class="prow">${it.d ? `<div class="dgrid">${DOSE_F.map(([f, l]) => `<label><span>${l}</span><input data-df="${f}" value="${esc(it.d[f] ?? "")}"></label>`).join("")}<label class="dbil"><input type="checkbox" data-df="b" ${it.d.b ? "checked" : ""}> Des deux côtés</label></div>` : `<input class="fld dos" data-f="dosage" value="${esc(it.dosage)}" placeholder="Dosage" aria-label="Dosage">`}${EXOS[it.k] ? "" : `<input class="fld dos" data-f="video" value="${esc(it.video || "")}" placeholder="Lien vidéo (facultatif)" aria-label="Lien vidéo">`}<span class="pmv"><button type="button" data-mv="-1" aria-label="Monter">↑</button><button type="button" data-mv="1" aria-label="Descendre">↓</button><button type="button" data-rm aria-label="Retirer l’exercice">×</button></span></div></div></li>`).join("")}</ul>
     <div class="row" style="margin-top:8px;gap:8px"><select class="fld bp" data-addx style="max-width:320px"><option value="">+ Ajouter un exercice…</option><option value="__perso">Exercice personnalisé</option>${exoOptions()}</select></div>
-    <div class="row" style="margin-top:12px;gap:8px"><button class="btn sm main" type="button" data-pact="pdf">PDF avec QR codes</button><button class="btn sm" type="button" data-pact="mail">Préparer l’e-mail</button><button class="btn sm" type="button" data-pact="copy">Copier le texte</button><button class="btn sm" type="button" data-pact="tpl">Enregistrer comme programme type</button>${nextLevel(p) ? `<button class="btn sm volt" type="button" data-pact="next">Passer au niveau ${(p.niveau || 0) + 1}</button>` : ""}</div><p class="hint" data-ps></p><div data-pm></div></section>`).join("")
+    <div class="row" style="margin-top:12px;gap:8px"><button class="btn sm main" type="button" data-pact="dl">Télécharger le PDF</button>${navigator.canShare ? `<button class="btn sm" type="button" data-pact="pdf">Partager le PDF</button>` : ""}<button class="btn sm" type="button" data-pact="mail">Préparer l’e-mail</button><button class="btn sm" type="button" data-pact="copy">Copier le texte</button><button class="btn sm" type="button" data-pact="tpl">Enregistrer comme programme type</button>${nextLevel(p) ? `<button class="btn sm volt" type="button" data-pact="next">Passer au niveau ${(p.niveau || 0) + 1}</button>` : ""}</div><p class="hint" data-ps></p><div data-pm></div></section>`).join("")
     : `<p class="empty">Aucun programme pour ce patient. Ajoute un programme type ou un programme vide, puis adapte-le : coche, décoche, change l’ordre, les consignes et les dosages.</p>`;
 }
 $("dExoAdd").addEventListener("change", () => {
@@ -1892,6 +1892,7 @@ $("dExoList").addEventListener("click", e => {
   const btn = e.target.closest("[data-pact]"); if (!btn) return; const st = load(), p = st.programmes[i], msg = sec.querySelector("[data-ps]"), a = btn.dataset.pact;
   if (a === "del") { if (btn.dataset.armed) { st.programmes.splice(i, 1); save(st); renderDExo(); return; } btn.dataset.armed = "1"; btn.textContent = "Toucher encore pour retirer"; setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = "Retirer"; } }, 3000); return; }
   if (a === "pdf") sharePdf(p, who(), msg);
+  if (a === "dl") sharePdf(p, who(), msg, "download");
   if (a === "copy") copyText(progText(p, who()), msg);
   if (a === "mail") mailBox(sec.querySelector("[data-pm]"), "Vos exercices à la maison", progText(p, who()), msg);
   if (a === "next") { const nb = nextLevel(p); if (!nb) return; st.programmes.push(instBanque(nb)); save(st); renderDExo(); $("dExoList").lastElementChild?.scrollIntoView({behavior: "smooth", block: "start"}); return; }
