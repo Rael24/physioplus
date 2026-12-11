@@ -1797,25 +1797,38 @@ function progPdf(prog, patient) {
     const bw = (X2 - M) / 10; for (let i = 0; i < 10; i++) { const g = 236 - i * 22; doc.setFillColor(g, g + 2, g); doc.rect(M + i * bw, y, bw - 0.6, 6, "F"); doc.setFont(mono, "normal"); doc.setFontSize(8); if (i >= 5) doc.setTextColor(255, 255, 255); else ink(); doc.text(String(i + 1), M + i * bw + bw / 2, y + 4.1, {align: "center"}); }
     y += 9; doc.setFont(fam, "normal"); doc.setFontSize(8); mut(); doc.text("Très facile", M, y); doc.text("Effort modéré", M + (X2 - M) / 2, y, {align: "center"}); doc.text("Difficulté maximale", X2, y, {align: "right"}); y += 5;
   }
-  const items = prog.items.filter(i => i.actif !== false), QS = 24, TX = M + 11, TW = X2 - TX - QS - 6;
-  items.forEach((it, i) => {
-    doc.setFont(fam, "normal"); doc.setFontSize(11); const cons = doc.splitTextToSize(it.consigne || "", TW);
-    doc.setFont(fam, "bold"); doc.setFontSize(13); const nm = doc.splitTextToSize(it.nom || "", TW);
-    doc.setFont(mono, "normal"); doc.setFontSize(9.5); const dlines = it.dosage ? doc.splitTextToSize(it.dosage, TW - 5).length : 0;
-    const url = videoUrl(it), h = Math.max(nm.length * 5.6 + cons.length * 5 + (dlines ? dlines * 4.1 + 6 : 2), url ? QS + 6 : 0) + 6;
-    if (y + h > 278) { doc.addPage(); y = M; header(); }
-    doc.setDrawColor(229, 231, 227); doc.setLineWidth(0.3); doc.line(M, y, X2, y); y += 6;
-    const y0 = y;
-    doc.setFont(mono, "normal"); doc.setFontSize(12); ink(); doc.text(String(i + 1).padStart(2, "0"), M, y + 4);
-    doc.setFont(fam, "bold"); doc.setFontSize(13); doc.text(nm, TX, y + 4); y += nm.length * 5.6 + 1.5;
-    doc.setFont(fam, "normal"); doc.setFontSize(11); doc.text(cons, TX, y + 3.5); y += cons.length * 5;
-    if (it.dosage) { doc.setFont(mono, "normal"); doc.setFontSize(9.5); const dl = doc.splitTextToSize(it.dosage, TW - 5), tw = Math.min(TW, Math.max(...dl.map(l => doc.getTextWidth(l))) + 5), dh = dl.length * 4.1 + 2.3; doc.setDrawColor(11, 12, 12); doc.setLineWidth(0.35); doc.roundedRect(TX, y + 1.5, tw, dh, 1.4, 1.4, "S"); doc.text(dl, TX + 2.5, y + 5.6); y += dh + 3; }
-    if (url) { drawQR(doc, url, X2 - QS, y0, QS); doc.setFont(mono, "normal"); doc.setFontSize(7); mut(); doc.text("VIDÉO", X2 - QS / 2, y0 + QS + 3.5, {align: "center"}); }
-    y = Math.max(y, y0 + (url ? QS + 5 : 0)) + 2;
-  });
+  /* page 1 : présentation + quand consulter */
   doc.setFont(fam, "normal"); doc.setFontSize(10); const sl = doc.splitTextToSize(prog.consulter ? "Quand consulter : " + prog.consulter : STOP_NOTE, X2 - M - 8), sh = sl.length * 4.6 + 7;
   if (y + sh + 6 > 280) { doc.addPage(); y = M; header(); }
-  y += 4; doc.setDrawColor(194, 65, 12); doc.setLineWidth(0.5); doc.roundedRect(M, y, X2 - M, sh, 2, 2, "S"); doc.setTextColor(194, 65, 12); doc.text(sl, M + 4, y + 5.8);
+  y += 2; doc.setDrawColor(194, 65, 12); doc.setLineWidth(0.5); doc.roundedRect(M, y, X2 - M, sh, 2, 2, "S"); doc.setTextColor(194, 65, 12); doc.text(sl, M + 4, y + 5.8);
+  /* page exercices : tout sur une page, taille réduite si besoin */
+  const items = prog.items.filter(i => i.actif !== false);
+  doc.addPage(); y = M; header();
+  doc.setFont(fam, "bold"); doc.setFontSize(17); ink(); doc.text("Vos exercices", M, y + 1);
+  doc.setFont(mono, "normal"); doc.setFontSize(8.5); mut(); doc.text((tours ? `Circuit · ${tours} tour${tours > 1 ? "s" : ""} · enchaînez de 1 à ${items.length}, puis recommencez` : prog.titre).toUpperCase(), X2, y + 1, {align: "right"}); y += 5;
+  const lay = k => {
+    const QS = 24 * k, TX = M + 11 * k, TW = X2 - TX - QS - 5;
+    return items.map(it => {
+      doc.setFont(fam, "normal"); doc.setFontSize(11 * k); const cons = doc.splitTextToSize(it.consigne || "", TW);
+      doc.setFont(fam, "bold"); doc.setFontSize(13 * k); const nm = doc.splitTextToSize(it.nom || "", TW);
+      doc.setFont(mono, "normal"); doc.setFontSize(9.5 * k); const dl = it.dosage ? doc.splitTextToSize(it.dosage, TW - 5) : [];
+      const url = videoUrl(it), body = nm.length * 5.6 * k + 1.5 + cons.length * 5 * k + (dl.length ? dl.length * 4.1 * k + 2.3 + 3 : 0);
+      return {it, k, QS, TX, TW, cons, nm, dl, url, h: 4 * k + 2 + Math.max(body, url ? QS + 5 : 0) + 2};
+    });
+  };
+  let k = 1, L = lay(k); const room = 279 - y;
+  while (k > 0.62 && L.reduce((a, r) => a + r.h, 0) > room) { k = Math.round((k - 0.04) * 100) / 100; L = lay(k); }
+  L.forEach((r, i) => {
+    if (y + r.h > 280) { doc.addPage(); y = M; header(); }
+    doc.setDrawColor(229, 231, 227); doc.setLineWidth(0.3); doc.line(M, y, X2, y); y += 4 * k + 2;
+    const y0 = y;
+    doc.setFont(mono, "normal"); doc.setFontSize(12 * k); ink(); doc.text(String(i + 1).padStart(2, "0"), M, y + 4 * k);
+    doc.setFont(fam, "bold"); doc.setFontSize(13 * k); doc.text(r.nm, r.TX, y + 4 * k); y += r.nm.length * 5.6 * k + 1.5;
+    doc.setFont(fam, "normal"); doc.setFontSize(11 * k); doc.text(r.cons, r.TX, y + 3.5 * k); y += r.cons.length * 5 * k;
+    if (r.dl.length) { doc.setFont(mono, "normal"); doc.setFontSize(9.5 * k); const tw = Math.min(r.TW, Math.max(...r.dl.map(l => doc.getTextWidth(l))) + 5), dh = r.dl.length * 4.1 * k + 2.3; doc.setDrawColor(11, 12, 12); doc.setLineWidth(0.35); doc.roundedRect(r.TX, y + 1.5, tw, dh, 1.4, 1.4, "S"); doc.text(r.dl, r.TX + 2.5, y + 1.5 + 3.3 * k + 0.6); y += dh + 3; }
+    if (r.url) { drawQR(doc, r.url, X2 - r.QS, y0, r.QS); doc.setFont(mono, "normal"); doc.setFontSize(7); mut(); doc.text("VIDÉO", X2 - r.QS / 2, y0 + r.QS + 3.5, {align: "center"}); }
+    y = Math.max(y, y0 + (r.url ? r.QS + 5 : 0)) + 2;
+  });
   footer();
   return doc.output("blob");
 }
