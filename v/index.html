@@ -20,6 +20,9 @@ video{display:block;width:100%;max-height:70vh;background:#0B0C0C}
 .soon{display:grid;place-items:center;aspect-ratio:9/12;max-height:52vh;width:100%;color:#F2F2EE;text-align:center;padding:24px;font-size:18px}
 .soon b{display:block;font-weight:500;font-size:22px;margin-bottom:6px}
 p{margin:0 0 16px}
+iframe{display:block;width:100%;aspect-ratio:9/16;max-height:72vh;border:0;background:#0B0C0C}
+.ext{font-size:15px;color:#4A5250;margin:-8px 0 20px}
+.ext a{color:#0B0C0C}
 .stop{border:2px solid #C2410C;color:#C2410C;border-radius:14px;padding:14px 16px;font-size:17px}
 </style>
 <script src="../exercices.js"></script>
@@ -42,13 +45,26 @@ p{margin:0 0 16px}
   set("stop", window.PP_STOP || "");
   if (!id) return;
   const src = `../videos/${id}.mp4`;
+  const box = document.getElementById("vid");
+  const yt = ex && /^[\w-]{11}$/.test(ex.yt || "") ? ex.yt : "";
+  const showYt = () => {
+    if (!yt) return;
+    const f = document.createElement("iframe");
+    f.src = `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&mute=1&loop=1&playlist=${yt}&playsinline=1&rel=0&modestbranding=1`;
+    f.allow = "autoplay; encrypted-media; picture-in-picture"; f.allowFullscreen = true; f.title = "Vidéo de l’exercice";
+    box.innerHTML = ""; box.append(f);
+    const n = document.createElement("p"); n.className = "ext";
+    n.append("Vidéo externe, pour voir le mouvement. Suivez la consigne écrite ci-dessous. ");
+    const a = document.createElement("a"); a.href = `https://www.youtube.com/watch?v=${yt}`; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Ouvrir dans YouTube";
+    n.append(a); box.after(n);
+  };
   fetch(src, {method: "HEAD", cache: "no-store"}).then(r => {
-    if (!r.ok) return;
+    if (!r.ok) return showYt();
     const v = document.createElement("video");
     v.src = src; v.controls = true; v.playsInline = true; v.loop = true; v.muted = true; v.preload = "metadata";
     v.setAttribute("aria-label", "Vidéo de l’exercice");
-    const box = document.getElementById("vid"); box.innerHTML = ""; box.append(v);
-  }).catch(() => {});
+    box.innerHTML = ""; box.append(v);
+  }).catch(showYt);
 })();
 </script>
 </body>

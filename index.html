@@ -1873,9 +1873,9 @@ $("exoBanks").addEventListener("click", e => {
 $("libBox").addEventListener("toggle", () => { if ($("libBox").open) renderLib(); });
 async function renderLib() {
   $("libList").innerHTML = ZONES.map(z => `<p class="lab" style="margin:14px 0 4px">${esc(z.toUpperCase())}</p>` + Object.entries(EXOS).filter(([, e]) => (e.zone || "Autre") === z).map(([k, e]) => `<div class="rlink"><span><span class="t">${esc(e.nom)}</span><br><span class="hint mono" style="margin:0">videos/${k}.mp4</span></span><span class="k" data-vk="${k}">…</span></div>`).join("")).join("");
-  let n = 0; const ks = Object.keys(EXOS);
-  await Promise.all(ks.map(async k => { let ok = false; try { const r = await fetch(SITE() + "videos/" + k + ".mp4", {method: "HEAD", cache: "no-store"}); ok = r.ok; } catch (e) {} if (ok) n++; const el = document.querySelector(`[data-vk="${k}"]`); if (el) { el.innerHTML = ok ? `<a href="${esc(SITE() + "v/?e=" + k)}" target="_blank" rel="noopener">VIDÉO ✓</a>` : "À FILMER"; el.classList.toggle("ok", ok); } }));
-  $("libCount").textContent = `${ks.length} exercices · ${n} vidéo${n > 1 ? "s" : ""} en ligne`;
+  let n = 0, ny = 0; const ks = Object.keys(EXOS);
+  await Promise.all(ks.map(async k => { let ok = false; try { const r = await fetch(SITE() + "videos/" + k + ".mp4", {method: "HEAD", cache: "no-store"}); ok = r.ok; } catch (e) {} if (ok) n++; const el = document.querySelector(`[data-vk="${k}"]`); if (el) { const yt = EXOS[k]?.yt; if (!ok && yt) ny++; el.innerHTML = ok ? `<a href="${esc(SITE() + "v/?e=" + k)}" target="_blank" rel="noopener">VIDÉO ✓</a>` : yt ? `<a href="${esc(SITE() + "v/?e=" + k)}" target="_blank" rel="noopener">YOUTUBE</a>` : "À FILMER"; el.classList.toggle("ok", ok || !!yt); } }));
+  $("libCount").textContent = `${ks.length} exercices · ${n} vidéo${n > 1 ? "s" : ""} filmée${n > 1 ? "s" : ""} · ${ny} lien${ny > 1 ? "s" : ""} YouTube`;
 }
 
 /* ---------- dossier : exercices, modifiables à la volée ---------- */
