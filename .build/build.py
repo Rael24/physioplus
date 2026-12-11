@@ -38,6 +38,10 @@ html = f"""<!doctype html>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<script src="exercices.js"></script>
+<script defer src="lib/qrcode.js"></script>
+<script defer src="lib/jspdf.umd.min.js"></script>
+<script defer src="lib/pdf-fonts.js"></script>
 {head.strip()}
 <script>{pathlib.Path("src/vault.js").read_text()}</script>
 </head>
@@ -50,7 +54,7 @@ html = f"""<!doctype html>
 (OUT/"index.html").write_text(html)
 for f in ["Geist-Variable.woff2"]: shutil.copy("node_modules/geist/dist/fonts/geist-sans/"+f, OUT/"fonts"/f)
 shutil.copy("node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2", OUT/"fonts/GeistMono-Variable.woff2")
-VERSION = __import__("hashlib").sha1(html.encode()).hexdigest()[:8]
+VERSION = __import__("hashlib").sha1((html + pathlib.Path("src/exercices.js").read_text()).encode()).hexdigest()[:8]
 (OUT/"sw.js").write_text(pathlib.Path("src/sw.js").read_text().replace("__VERSION__", VERSION))
 (OUT/"manifest.webmanifest").write_text(json.dumps({
   "name": "Physio+", "short_name": "Physio+", "lang": "fr", "start_url": "./", "scope": "./", "display": "standalone",
@@ -58,4 +62,7 @@ VERSION = __import__("hashlib").sha1(html.encode()).hexdigest()[:8]
   "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
             {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}, ensure_ascii=False, indent=2))
 (OUT/".nojekyll").write_text("")
+shutil.copy("src/exercices.js", OUT/"exercices.js")
+(OUT/"v").mkdir(exist_ok=True); shutil.copy("src/v/index.html", OUT/"v"/"index.html")
+(OUT/"videos").mkdir(exist_ok=True); (OUT/"videos"/"LISEZMOI.md").write_text("Déposer ici les vidéos des exercices, au format MP4, nommées avec l'identifiant de l'exercice (ex. pont.mp4). La liste des identifiants est dans l'app : Exercices → Bibliothèque et vidéos.\n")
 print("built", VERSION, len(html))

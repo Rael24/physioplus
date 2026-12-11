@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F7F7F4">
+<title>Exercice</title>
+<style>
+@font-face{font-family:Geist;src:url(../fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(../fonts/GeistMono-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#F7F7F4;color:#0B0C0C;font:20px/1.5 Geist,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left))}
+.k{font:14px "Geist Mono",ui-monospace,monospace;letter-spacing:.06em;color:#4A5250;text-transform:uppercase;margin:0}
+h1{font-weight:500;font-size:clamp(30px,8vw,40px);letter-spacing:-.03em;line-height:1.1;margin:6px 0 18px}
+.vid{position:relative;width:100%;border-radius:20px;overflow:hidden;background:#0B0C0C;margin:0 0 20px}
+video{display:block;width:100%;max-height:70vh;background:#0B0C0C}
+.soon{display:grid;place-items:center;aspect-ratio:9/12;max-height:52vh;width:100%;color:#F2F2EE;text-align:center;padding:24px;font-size:18px}
+.soon b{display:block;font-weight:500;font-size:22px;margin-bottom:6px}
+p{margin:0 0 16px}
+.stop{border:2px solid #C2410C;color:#C2410C;border-radius:14px;padding:14px 16px;font-size:17px}
+</style>
+<script src="../exercices.js"></script>
+</head>
+<body>
+<main>
+  <p class="k" id="zone">Exercice</p>
+  <h1 id="nom">Exercice</h1>
+  <div class="vid" id="vid"><div class="soon" id="soon"><div><b>Vidéo bientôt disponible</b>Suivez la consigne écrite ci-dessous.</div></div></div>
+  <p id="consigne"></p>
+  <p class="stop" id="stop"></p>
+</main>
+<script>
+(() => {
+  const id = (new URLSearchParams(location.search).get("e") || "").replace(/[^a-z0-9-]/gi, "");
+  const ex = (window.PP_EXOS || {})[id];
+  const set = (i, t) => { document.getElementById(i).textContent = t; };
+  if (ex) { set("nom", ex.nom); set("zone", ex.zone || "Exercice"); set("consigne", ex.consigne); document.title = ex.nom; }
+  else { set("nom", "Exercice introuvable"); set("consigne", "Ce lien ne correspond à aucun exercice. Demandez à votre kiné."); }
+  set("stop", window.PP_STOP || "");
+  if (!id) return;
+  const src = `../videos/${id}.mp4`;
+  fetch(src, {method: "HEAD", cache: "no-store"}).then(r => {
+    if (!r.ok) return;
+    const v = document.createElement("video");
+    v.src = src; v.controls = true; v.playsInline = true; v.loop = true; v.muted = true; v.preload = "metadata";
+    v.setAttribute("aria-label", "Vidéo de l’exercice");
+    const box = document.getElementById("vid"); box.innerHTML = ""; box.append(v);
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>

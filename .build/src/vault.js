@@ -14,7 +14,7 @@
 
   let KEY = null, SALT = null, MAP = null, timer = null, dirty = false;
   const flush = async () => { clearTimeout(timer); if (!dirty || !KEY) return; dirty = false; await idbSet(VK, await seal(KEY, SALT, Object.fromEntries(MAP))); };
-  const schedule = () => { dirty = true; clearTimeout(timer); timer = setTimeout(flush, 300); };
+  const schedule = () => { dirty = true; clearTimeout(timer); timer = setTimeout(flush, 60); };
   const makeLS = () => ({
     getItem: k => MAP.has(k) ? MAP.get(k) : null,
     setItem: (k, v) => { MAP.set(String(k), String(v)); schedule(); },

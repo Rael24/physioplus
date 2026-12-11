@@ -9,6 +9,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<script src="exercices.js"></script>
+<script defer src="lib/qrcode.js"></script>
+<script defer src="lib/jspdf.umd.min.js"></script>
+<script defer src="lib/pdf-fonts.js"></script>
 <style>
 @font-face{font-family:Geist;src:url(fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:"Geist Mono";src:url(fonts/GeistMono-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
@@ -292,7 +296,21 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .bp{min-height:40px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font:14px Geist,sans-serif;padding:0 14px;flex:1 1 160px}
 .dtabs{max-width:460px;margin:0 0 18px;background:var(--surf)}
 .pex{list-style:none;margin:10px 0 0;padding:0}
-.pex li{display:grid;grid-template-columns:1fr 200px;gap:12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.ptitle{width:100%;border:0;border-bottom:1px dashed transparent;background:transparent;color:var(--ink);font:500 22px Geist,sans-serif;letter-spacing:-.02em;padding:2px 0}
+.ptitle:focus,.pname:focus{outline:none;border-bottom-color:var(--ink)}
+.pnote{width:100%;min-height:44px;border:1px dashed var(--line);border-radius:10px;background:transparent;color:var(--ink);font:14px/1.45 Geist,sans-serif;padding:8px 10px;margin:8px 0 0;resize:vertical}
+.pex li{display:grid!important;grid-template-columns:28px 1fr!important;gap:10px!important}
+.pchk{width:20px;height:20px;margin-top:6px;accent-color:#3D5A00}
+.pbody{min-width:0}
+.pname{width:100%;border:0;border-bottom:1px dashed transparent;background:transparent;color:var(--ink);font:600 16px Geist,sans-serif;padding:2px 0}
+.pcons{width:100%;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--mut);font:14px/1.45 Geist,sans-serif;padding:4px 6px;margin:2px -6px 0;resize:vertical;field-sizing:content;min-height:2.6em}
+.pcons:focus{border-color:var(--line);background:var(--bg);color:var(--ink);outline:none}
+.prow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.prow .dos{flex:1 1 160px;width:auto}
+.pmv{display:flex;gap:4px;margin-left:auto}
+.pmv button{min-width:38px;min-height:38px;border:1px solid var(--line);border-radius:10px;background:var(--surf);color:var(--ink);font:15px Geist,sans-serif;cursor:pointer}
+.pex li.off .pname,.pex li.off .pcons{opacity:.45;text-decoration:line-through}
+.pex li{align-items:start;padding:12px 0;border-top:1px solid var(--line)}
 .pex li:first-child{border-top:0}
 .pex li.off b,.pex li.off .why{opacity:.45;text-decoration:line-through}
 .pck{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
@@ -350,7 +368,7 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 
   let KEY = null, SALT = null, MAP = null, timer = null, dirty = false;
   const flush = async () => { clearTimeout(timer); if (!dirty || !KEY) return; dirty = false; await idbSet(VK, await seal(KEY, SALT, Object.fromEntries(MAP))); };
-  const schedule = () => { dirty = true; clearTimeout(timer); timer = setTimeout(flush, 300); };
+  const schedule = () => { dirty = true; clearTimeout(timer); timer = setTimeout(flush, 60); };
   const makeLS = () => ({
     getItem: k => MAP.has(k) ? MAP.get(k) : null,
     setItem: (k, v) => { MAP.set(String(k), String(v)); schedule(); },
@@ -517,9 +535,11 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 
   <section id="sExo" hidden>
     <p class="lab">EXERCICES</p>
-    <h1>Banques d’exercices</h1>
-    <p class="hint" style="margin:-10px 0 18px">Programmes tout faits, tirés des fiches revues. Ajoute-les au dossier d’un patient pour les adapter, ou imprime la fiche telle quelle. Les vidéos viendront s’ajouter à chaque exercice.</p>
+    <h1>Programmes d’exercices</h1>
+    <p class="hint" style="margin:-10px 0 14px">Programmes types à ajouter au dossier d’un patient, puis à adapter. Le PDF met un QR code à côté de chaque exercice : il ouvre la vidéo de l’exercice sur le téléphone du patient.</p>
+    <input class="search" id="exoQ" type="search" placeholder="Rechercher : genou, épaule, Achille…" autocomplete="off">
     <div id="exoBanks"></div>
+    <details class="card" id="libBox"><summary style="cursor:pointer"><b>Bibliothèque et vidéos</b> · <span class="hint" id="libCount"></span></summary><p class="hint">Pour ajouter une vidéo : filme l’exercice (15 à 30 s, à la verticale), puis dépose le fichier dans le dossier <b>videos</b> du dépôt GitHub avec le nom indiqué. Les QR codes déjà imprimés afficheront la vidéo dès qu’elle est en ligne.</p><div id="libList"></div></details>
   </section>
 
   <section id="sRes" hidden>
@@ -532,6 +552,7 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
   <section id="sSet" hidden>
     <p class="lab">PARAMÈTRES</p>
     <h1>Paramètres</h1>
+    <div class="card"><h2>QR codes des exercices</h2><div class="setg"><label class="w">Adresse du site des vidéos<input class="fld" id="pSite" inputmode="url" placeholder="https://rael24.github.io/physioplus/"></label></div><p class="hint">Les QR codes des PDF renvoient vers cette adresse. Laisse vide pour utiliser l’adresse de l’app.</p></div>
     <div class="card"><h2>Dictée vocale</h2><p class="hint" style="margin:0 0 8px" id="dvState">Vérification…</p>
       <div class="row" style="gap:8px;margin:0"><button class="btn main" id="dvInstall" type="button" hidden>Installer la dictée française sur cet appareil</button></div>
       <label class="hint" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="dvCloud" style="width:20px;height:20px;flex:none;margin-top:1px"><span>Si la dictée sur l’appareil n’est pas disponible, autoriser la dictée par les serveurs de Google (le son part chez Google, comme avec le micro du clavier).</span></label></div>
@@ -1546,13 +1567,13 @@ applyTheme();
 let setTimer = null;
 function saveSet(msg) { try { LS.setItem(PKEY, JSON.stringify(SET)); } catch (e) {} $("setSaved").textContent = msg || "Enregistré."; clearTimeout(setTimer); setTimer = setTimeout(() => $("setSaved").textContent = "", 1800); }
 function renderSet() {
-  [["pNom","nom"],["pRpps","rpps"],["pAdr","adr"],["pVille","ville"],["pTel","tel"]].forEach(([id, k]) => $(id).value = SET[k] || "");
+  [["pNom","nom"],["pRpps","rpps"],["pAdr","adr"],["pVille","ville"],["pTel","tel"],["pSite","site"]].forEach(([id, k]) => $(id).value = SET[k] || "");
   $("pTheme").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === (SET.theme || ""))));
   $("sBoxMin").value = TIME.boxMin; $("sBoxMax").value = TIME.boxMax; $("sActMin").value = TIME.actMin; $("sActMax").value = TIME.actMax;
   $("sRt").innerHTML = RETEST.filter(([d]) => d > 0).map(([d, l]) => `<option value="${d}"${+SET.rt === d ? " selected" : ""}>${l}</option>`).join("");
   $("sAudio").value = String(SET.audio);
 }
-[["pNom","nom"],["pRpps","rpps"],["pAdr","adr"],["pVille","ville"],["pTel","tel"]].forEach(([id, k]) => $(id).addEventListener("change", () => { SET[k] = $(id).value.trim(); saveSet(); }));
+[["pNom","nom"],["pRpps","rpps"],["pAdr","adr"],["pVille","ville"],["pTel","tel"],["pSite","site"]].forEach(([id, k]) => $(id).addEventListener("change", () => { SET[k] = $(id).value.trim(); saveSet(); }));
 $("pTheme").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; SET.theme = b.dataset.v; applyTheme(); renderSet(); saveSet(); });
 ["sBoxMin","sBoxMax","sActMin","sActMax"].forEach(id => $(id).addEventListener("change", () => {
   const v = ["sBoxMin","sBoxMax","sActMin","sActMax"].map(i => parseInt($(i).value, 10));
@@ -1652,38 +1673,88 @@ $("remAdd").addEventListener("click", () => {
   $("remTx").value = ""; $("remBox").hidden = true;
   $("remOpen").textContent = "Rappel ajouté ✓"; setTimeout(() => { $("remOpen").textContent = "Rappel"; }, 2000);
 });
-/* ---------- banque d'exercices (issue des fiches revues) ---------- */
-const STOP_NOTE = "Arrêtez l’exercice et parlez-en à votre kiné si la douleur augmente nettement et ne redescend pas le lendemain, ou si des fourmillements ou une faiblesse apparaissent ou s’aggravent.";
-const EXOS = {
-  marche: {nom: "Marche fractionnée", consigne: "Marchez à votre rythme, sur terrain plat. Il est normal de sentir un peu son dos : continuez tant que la gêne reste supportable."},
-  chat: {nom: "Dos rond, dos creux", consigne: "À quatre pattes, mains sous les épaules. Arrondissez lentement le dos en rentrant le menton, puis creusez-le doucement en regardant devant vous."},
-  rotations: {nom: "Rotations genoux fléchis", consigne: "Allongé sur le dos, genoux pliés, pieds au sol. Laissez tomber les deux genoux d’un côté puis de l’autre, sans forcer."},
-  extensions: {nom: "Extensions allongé sur le ventre", consigne: "Allongé sur le ventre, mains sous les épaules. Poussez sur les mains pour soulever le haut du corps, en laissant le bassin au sol et le dos détendu."},
-  pont: {nom: "Pont fessier", consigne: "Allongé sur le dos, genoux pliés. Serrez les fesses et soulevez le bassin jusqu’à aligner épaules, hanches et genoux, puis redescendez lentement."},
-  birddog: {nom: "Bird-dog", consigne: "À quatre pattes, tendez un bras devant vous et la jambe opposée derrière vous, sans creuser le dos. Tenez 3 secondes, puis changez de côté."},
-  gainage: {nom: "Gainage ventral", consigne: "En appui sur les avant-bras et les genoux (ou les pieds), corps aligné. Respirez normalement pendant la tenue."},
-  gainlat: {nom: "Gainage latéral", consigne: "Sur le côté, en appui sur l’avant-bras et les genoux. Soulevez le bassin pour aligner le corps. Faites les deux côtés."},
-  hinge: {nom: "Charnière de hanche au bâton", consigne: "Debout, un bâton le long du dos (tête, haut du dos, bassin). Penchez-vous en avant en poussant les fesses en arrière, genoux légèrement fléchis, sans que le bâton ne quitte ces trois points."},
-  squat: {nom: "Assis-debout", consigne: "Assis au bord d’une chaise, pieds à plat. Levez-vous sans les mains, puis rasseyez-vous lentement. Ajoutez une charge quand c’est facile."},
-  farmer: {nom: "Marche avec charges", consigne: "Marchez en portant une charge dans chaque main (sacs de courses, bidons), dos droit, épaules basses."},
-  pontuni: {nom: "Pont sur une jambe", consigne: "Comme le pont fessier, mais une jambe tendue en l’air. Le bassin reste horizontal. Faites les deux côtés."},
-  orthese: {nom: "Attelle de nuit", consigne: "Portez votre attelle toutes les nuits, poignet droit (ni plié ni en arrière). C’est le traitement de base : son effet se juge sur plusieurs semaines."},
-  postures: {nom: "Gestes et postures", consigne: "Évitez de garder le poignet longtemps plié ou cassé en arrière. Faites des pauses, alternez les tâches, et secouez doucement la main si les fourmillements arrivent."},
-  tendons: {nom: "Glissements des tendons", consigne: "Enchaînez lentement 5 positions de la main : doigts tendus, crochet, poing serré, « table » (doigts tendus pliés à la base), poing droit. Tenez chaque position 3 secondes."},
-  nerf: {nom: "Glissement du nerf médian", consigne: "Bras le long du corps, coude plié. Tendez le coude en relevant le poignet, tout en penchant la tête du même côté, puis revenez. Le mouvement doit rester doux, sans déclencher de fourmillements durables."},
-  etirpoignet: {nom: "Étirement des fléchisseurs du poignet", consigne: "Bras tendu devant vous, paume vers le haut. Avec l’autre main, ramenez doucement les doigts et le poignet vers le bas jusqu’à sentir un étirement sous l’avant-bras."},
-  doigts: {nom: "Mobilisation des doigts", consigne: "Ouvrez grand la main puis fermez le poing, sans forcer. À faire souvent dans la journée dès le lendemain de l’opération."},
-  cicatrice: {nom: "Massage de la cicatrice", consigne: "Une fois la cicatrice bien fermée et avec l’accord de votre chirurgien, massez-la en petits cercles appuyés avec une crème neutre."},
-  prehension: {nom: "Préhension progressive", consigne: "Serrez une balle souple ou de la pâte, puis pincez-la entre le pouce et chaque doigt. Augmentez la résistance quand c’est facile et non douloureux."}
-};
-const BANQUES = [
-  {id: "lomb-aigue", fiche: "01 · Lombalgie commune", titre: "Lombalgie · phase aiguë", desc: "Rester actif, retrouver la mobilité.", items: [["marche","3 × 10 min par jour"],["chat","2 × 10 lentement"],["rotations","2 × 10"],["extensions","10 répétitions, toutes les 2 h, si votre kiné vous l’a conseillé"]]},
-  {id: "lomb-subaigue", fiche: "01 · Lombalgie commune", titre: "Lombalgie · phase subaiguë", desc: "Renforcer le tronc et les hanches.", items: [["pont","3 × 10"],["birddog","3 × 8 par côté, tenue 3 s"],["gainage","3 × 20 s"],["gainlat","3 × 20 s par côté"],["marche","30 min par jour"]]},
-  {id: "lomb-charge", fiche: "01 · Lombalgie commune", titre: "Lombalgie · reprise de charge", desc: "Reprendre les gestes du quotidien et du travail.", items: [["hinge","3 × 8"],["squat","3 × 10"],["farmer","3 × 20 m"],["pontuni","3 × 8 par côté"]]},
-  {id: "cts-cons", fiche: "23 · Canal carpien", titre: "Canal carpien · traitement conservateur", desc: "Soulager le nerf et garder la mobilité.", items: [["orthese","Toutes les nuits"],["postures","Tous les jours"],["tendons","2 à 3 × 5, 3 fois par jour"],["nerf","2 × 10 lentement, si conseillé par votre kiné"],["etirpoignet","3 × 30 s"]]},
-  {id: "cts-postop", fiche: "23 · Canal carpien", titre: "Canal carpien · après l’opération", desc: "Récupérer la mobilité et la force de la main.", items: [["doigts","10 fois, toutes les heures"],["tendons","2 × 5, 3 fois par jour"],["cicatrice","2 × 5 min par jour, après cicatrisation"],["prehension","3 × 10, quand votre kiné vous le dit"]]}
-];
-const ptName2 = () => who();
+/* ---------- exercices : bibliothèque publique (exercices.js) ---------- */
+const STOP_NOTE = window.PP_STOP || "";
+const EXOS = window.PP_EXOS || {};
+const BANQUES = window.PP_BANQUES || [];
+const MKEY = "physioplus.essai.mesprog";
+const mesProg = () => { try { return JSON.parse(LS.getItem(MKEY) || "[]"); } catch (e) { return []; } };
+const saveMesProg = l => { try { LS.setItem(MKEY, JSON.stringify(l)); } catch (e) {} };
+const allBanques = () => [...BANQUES, ...mesProg().map(b => ({...b, perso: true}))];
+const SITE = () => { const s = (typeof SET !== "undefined" && SET.site || "").trim(); if (s) return s.endsWith("/") ? s : s + "/"; return /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname) ? new URL("./", location.href).href : "https://rael24.github.io/physioplus/"; };
+const videoUrl = it => it.video ? it.video : (EXOS[it.k] ? SITE() + "v/?e=" + it.k : "");
+const itemFrom = (k, dos) => ({k, nom: EXOS[k]?.nom || k, consigne: EXOS[k]?.consigne || "", dosage: dos || "", actif: true});
+const instBanque = b => ({id: (b.id || "prog") + "-" + Date.now().toString(36), banque: b.id, titre: b.titre, note: b.note || "", date: today(),
+  items: (b.items || []).map(x => Array.isArray(x) ? itemFrom(x[0], x[1]) : {...x, actif: x.actif !== false})});
+const ZONES = [...new Set(Object.values(EXOS).map(e => e.zone || "Autre"))];
+const exoOptions = () => ZONES.map(z => `<optgroup label="${esc(z)}">${Object.entries(EXOS).filter(([, e]) => (e.zone || "Autre") === z).map(([k, e]) => `<option value="${k}">${esc(e.nom)}</option>`).join("")}</optgroup>`).join("");
+
+function progText(prog, patient) {
+  const items = prog.items.filter(i => i.actif !== false);
+  return `${patient ? "Bonjour,\n\n" : ""}Voici vos exercices à faire à la maison (${prog.titre}) :\n\n${prog.note ? prog.note + "\n\n" : ""}` + items.map((it, i) => { const u = videoUrl(it); return `${i + 1}. ${it.nom} : ${it.dosage}\n   ${it.consigne}${u ? "\n   Vidéo : " + u : ""}`; }).join("\n\n") + `\n\n${STOP_NOTE}\n\n${(typeof SET !== "undefined" && SET.nom) || ""}`;
+}
+
+/* ---------- PDF (jsPDF + QR, polices Geist embarquées) ---------- */
+function pdfDoc() {
+  const {jsPDF} = window.jspdf; const doc = new jsPDF({unit: "mm", format: "a4"});
+  const F = window.PP_PDF_FONTS;
+  if (F) { doc.addFileToVFS("G-R.ttf", F.regular); doc.addFont("G-R.ttf", "Geist", "normal"); doc.addFileToVFS("G-M.ttf", F.medium); doc.addFont("G-M.ttf", "Geist", "bold"); doc.addFileToVFS("GM.ttf", F.mono); doc.addFont("GM.ttf", "GeistMono", "normal"); }
+  const fam = F ? "Geist" : "helvetica", mono = F ? "GeistMono" : "courier";
+  return {doc, fam, mono};
+}
+function drawQR(doc, text, x, y, size) {
+  const q = qrcode(0, "M"); q.addData(text); q.make(); const n = q.getModuleCount(), m = size / n;
+  doc.setFillColor(11, 12, 12);
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) doc.rect(x + c * m, y + r * m, m + 0.02, m + 0.02, "F");
+}
+function progPdf(prog, patient) {
+  const {doc, fam, mono} = pdfDoc(); const S = typeof SET !== "undefined" ? SET : {};
+  const W = 210, M = 18, X2 = W - M; let y = M;
+  const ink = () => doc.setTextColor(11, 12, 12), mut = () => doc.setTextColor(74, 82, 80);
+  const header = () => {
+    doc.setFont(fam, "bold"); doc.setFontSize(14); ink(); doc.text(S.nom || "[Prénom Nom]", M, y + 5);
+    doc.setFont(fam, "normal"); doc.setFontSize(9); mut();
+    doc.text(`Masseur-kinésithérapeute${S.rpps ? " · RPPS " + S.rpps : ""}`, M, y + 10.5);
+    doc.text([S.adr, S.tel].filter(Boolean).join(" · ") || "[Adresse du cabinet] · [Téléphone]", M, y + 15);
+    doc.text(`${S.ville || "[Ville]"}, le ${fmtD(today())}`, X2, y + 5, {align: "right"});
+    if (patient) doc.text(`Pour ${patient}`, X2, y + 10.5, {align: "right"});
+    doc.setDrawColor(11, 12, 12); doc.setLineWidth(0.4); doc.line(M, y + 19, X2, y + 19); y += 27;
+  };
+  const footer = () => { const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont(fam, "normal"); doc.setFontSize(8); mut(); doc.text("Programme établi par votre masseur-kinésithérapeute.", M, 287); doc.text(`${i} / ${n}`, X2, 287, {align: "right"}); } };
+  header();
+  doc.setFont(fam, "bold"); doc.setFontSize(19); ink(); doc.text("Vos exercices à la maison", M, y); y += 6;
+  doc.setFont(mono, "normal"); doc.setFontSize(8.5); mut(); doc.text(`${prog.titre}${prog.date ? " · remis le " + fmtD(prog.date) : ""}`.toUpperCase(), M, y); y += 7;
+  if (prog.note) { doc.setFont(fam, "normal"); doc.setFontSize(11); ink(); const l = doc.splitTextToSize(prog.note, X2 - M); doc.text(l, M, y + 1); y += l.length * 5 + 4; }
+  const items = prog.items.filter(i => i.actif !== false), QS = 24, TX = M + 11, TW = X2 - TX - QS - 6;
+  items.forEach((it, i) => {
+    doc.setFont(fam, "normal"); doc.setFontSize(11); const cons = doc.splitTextToSize(it.consigne || "", TW);
+    doc.setFont(fam, "bold"); doc.setFontSize(13); const nm = doc.splitTextToSize(it.nom || "", TW);
+    const url = videoUrl(it), h = Math.max(nm.length * 5.6 + cons.length * 5 + (it.dosage ? 10 : 2), url ? QS + 6 : 0) + 6;
+    if (y + h > 278) { doc.addPage(); y = M; header(); }
+    doc.setDrawColor(229, 231, 227); doc.setLineWidth(0.3); doc.line(M, y, X2, y); y += 6;
+    const y0 = y;
+    doc.setFont(mono, "normal"); doc.setFontSize(12); ink(); doc.text(String(i + 1).padStart(2, "0"), M, y + 4);
+    doc.setFont(fam, "bold"); doc.setFontSize(13); doc.text(nm, TX, y + 4); y += nm.length * 5.6 + 1.5;
+    doc.setFont(fam, "normal"); doc.setFontSize(11); doc.text(cons, TX, y + 3.5); y += cons.length * 5;
+    if (it.dosage) { doc.setFont(mono, "normal"); doc.setFontSize(9.5); const tw = doc.getTextWidth(it.dosage) + 5; doc.setDrawColor(11, 12, 12); doc.setLineWidth(0.35); doc.roundedRect(TX, y + 1.5, Math.min(tw, TW), 6.2, 1.4, 1.4, "S"); doc.text(it.dosage, TX + 2.5, y + 5.8); y += 9; }
+    if (url) { drawQR(doc, url, X2 - QS, y0, QS); doc.setFont(mono, "normal"); doc.setFontSize(7); mut(); doc.text("VIDÉO", X2 - QS / 2, y0 + QS + 3.5, {align: "center"}); }
+    y = Math.max(y, y0 + (url ? QS + 5 : 0)) + 2;
+  });
+  doc.setFont(fam, "normal"); doc.setFontSize(10); const sl = doc.splitTextToSize(STOP_NOTE, X2 - M - 8), sh = sl.length * 4.6 + 7;
+  if (y + sh + 6 > 280) { doc.addPage(); y = M; header(); }
+  y += 4; doc.setDrawColor(194, 65, 12); doc.setLineWidth(0.5); doc.roundedRect(M, y, X2 - M, sh, 2, 2, "S"); doc.setTextColor(194, 65, 12); doc.text(sl, M + 4, y + 5.8);
+  footer();
+  return doc.output("blob");
+}
+async function sharePdf(prog, patient, msgEl) {
+  if (!window.jspdf || !window.qrcode) { msgEl.textContent = "Module PDF non chargé : rouvre l’app connecté à internet une fois."; return; }
+  const name = `exercices-${fileSafe(patient || prog.titre)}-${today()}.pdf`;
+  const file = new File([progPdf(prog, patient)], name, {type: "application/pdf"});
+  if (navigator.canShare && navigator.canShare({files: [file]})) {
+    try { await navigator.share({files: [file], title: "Vos exercices"}); msgEl.textContent = "PDF partagé."; return; } catch (e) { if (e.name === "AbortError") { msgEl.textContent = ""; return; } }
+  }
+  blobDownload(name, file, "application/pdf"); msgEl.textContent = "PDF téléchargé.";
+}
 
 /* ---------- documents imprimables (DA, sans nom d'app) ---------- */
 const DOC_CSS = `@page{size:A4;margin:16mm 18mm}*{box-sizing:border-box}body{margin:0;background:#fff;color:#0B0C0C;font:11.5pt/1.5 Geist,system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:174mm;margin:0 auto;padding:12mm 0}.hd{display:flex;justify-content:space-between;gap:24px;border-bottom:1.5px solid #0B0C0C;padding-bottom:12px;margin-bottom:18px}.hd .p{font-weight:500;font-size:15pt;letter-spacing:-.03em;margin:0}.hd .s{margin:4px 0 0;font-size:10pt}.hd .r{text-align:right;font-size:10pt}h1{font-weight:500;font-size:19pt;letter-spacing:-.03em;margin:0}.sub{font:9.5pt "Geist Mono",ui-monospace,monospace;letter-spacing:.04em;color:#4A5250;margin:4px 0 18px;text-transform:uppercase}.k{font:9pt "Geist Mono",ui-monospace,monospace;letter-spacing:.06em;color:#4A5250;text-transform:uppercase;margin:16px 0 4px}p{margin:0 0 8px}table{width:100%;border-collapse:collapse;font-size:10.5pt;margin-top:4px}th,td{padding:6px 0;border-bottom:1px solid #E5E7E3;text-align:right}th:first-child,td:first-child{text-align:left}th{border-bottom:1px solid #0B0C0C;font-weight:500}.ft{display:flex;justify-content:space-between;align-items:flex-end;margin-top:28px;font-size:9.5pt;color:#4A5250}.ft b{color:#0B0C0C;font-weight:500;font-size:11pt}.ex{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:12px 0;border-top:1px solid #E5E7E3;break-inside:avoid}.ex .n{font:500 13pt "Geist Mono",monospace}.ex h2{font-weight:500;font-size:14pt;letter-spacing:-.02em;margin:0 0 4px}.ex .d{display:inline-block;border:1.5px solid #0B0C0C;border-radius:6px;padding:1px 8px;font:500 10.5pt "Geist Mono",monospace;margin-top:6px}.big p{font-size:12.5pt}.stop{border:1.5px solid #C2410C;color:#C2410C;border-radius:8px;padding:8px 12px;margin-top:16px;font-size:10.5pt}@media screen{body{background:#ECEDE9}main{background:#fff;padding:16mm 18mm;margin:24px auto;max-width:210mm;min-height:297mm}}`;
@@ -1713,29 +1784,83 @@ async function saveFile(filename, data, statusEl) {
 async function copyText(t, statusEl) { try { await navigator.clipboard.writeText(t); statusEl.textContent = "Texte copié."; } catch (e) { statusEl.textContent = "Copie impossible ici : sélectionne le texte à la main."; } }
 const fileSafe = s => norm(s).replace(/ /g, "-") || "document";
 
-function progDoc(prog, patient) {
-  const items = prog.items.filter(i => i.actif !== false);
-  const inner = docHead() + (patient ? `<br>Pour ${esc(patient)}` : "") + `</div></div><h1>Vos exercices à la maison</h1><p class="sub">${esc(prog.titre)}${prog.date ? " · remis le " + fmtD(prog.date) : ""}</p><div class="big">${items.map((it, i) => `<div class="ex"><span class="n">${pad(i + 1)}</span><div><h2>${esc(it.nom)}</h2><p>${esc(it.consigne)}</p><span class="d">${esc(it.dosage)}</span></div></div>`).join("")}</div><p class="stop">${esc(STOP_NOTE)}</p><div class="ft"><span>Programme établi par votre masseur-kinésithérapeute.</span><b>Signature</b></div>`;
-  return docWrap("Exercices", inner);
+/* ---------- onglet Exercices ---------- */
+function bankCard(b) {
+  return `<div class="card bank" data-b="${esc(b.id)}"><div class="aghead"><div><p class="lab" style="margin:0">${esc((b.perso ? "MON PROGRAMME TYPE" : b.fiche || "").toUpperCase())}</p><h2>${esc(b.titre)}</h2></div></div>${b.desc ? `<p class="hint" style="margin:2px 0 8px">${esc(b.desc)}</p>` : ""}<ol class="exl">${b.items.map(x => { const [k, d] = Array.isArray(x) ? x : [x.k, x.dosage]; const nm = Array.isArray(x) ? EXOS[k]?.nom : x.nom; return `<li><b>${esc(nm || k)}</b> <span class="mono">${esc(d || "")}</span></li>`; }).join("")}</ol><div class="row" style="margin:12px 0 0;gap:8px"><input class="fld bp" list="patList" placeholder="Patient" autocomplete="off"><button class="btn sm main" type="button" data-bact="add">Ajouter au dossier</button><button class="btn sm" type="button" data-bact="pdf">PDF sans nom</button>${b.perso ? `<button class="btn sm" type="button" data-bact="del">Supprimer</button>` : ""}</div><p class="hint" data-bs></p></div>`;
 }
-function progText(prog, patient) {
-  return `${patient ? "Bonjour,\n\n" : ""}Voici vos exercices à faire à la maison (${prog.titre}) :\n\n` + prog.items.filter(i => i.actif !== false).map((it, i) => `${i + 1}. ${it.nom} : ${it.dosage}\n   ${it.consigne}`).join("\n\n") + `\n\n${STOP_NOTE}\n\n${(typeof SET !== "undefined" && SET.nom) || ""}`;
-}
-const instBanque = b => ({id: b.id + "-" + Date.now().toString(36), banque: b.id, titre: b.titre, date: today(), items: b.items.map(([k, dos]) => ({k, nom: EXOS[k].nom, consigne: EXOS[k].consigne, dosage: dos, actif: true}))});
-/* ---------- onglet Exercices (banques) ---------- */
 function renderExoTab() {
-  $("exoBanks").innerHTML = BANQUES.map(b => `<div class="card bank" data-b="${b.id}"><div class="aghead"><div><p class="lab" style="margin:0">${esc(b.fiche.toUpperCase())}</p><h2>${esc(b.titre)}</h2></div></div><p class="hint" style="margin:2px 0 8px">${esc(b.desc)}</p><ol class="exl">${b.items.map(([k, d]) => `<li><b>${esc(EXOS[k].nom)}</b> <span class="mono">${esc(d)}</span></li>`).join("")}</ol><div class="row" style="margin:12px 0 0;gap:8px"><input class="fld bp" list="patList" placeholder="Patient" autocomplete="off"><button class="btn sm main" type="button" data-bact="add">Ajouter au dossier</button><button class="btn sm" type="button" data-bact="print">Fiche à imprimer</button></div><p class="hint" data-bs></p></div>`).join("");
+  const q = norm($("exoQ").value);
+  const list = allBanques().filter(b => !q || norm(b.titre + " " + (b.fiche || "") + " " + (b.desc || "")).includes(q));
+  $("exoBanks").innerHTML = list.map(bankCard).join("") || `<p class="empty">Aucun programme ne correspond.</p>`;
   $("patList").innerHTML = patients().map(p => `<option value="${esc(ptName(p))}">`).join("");
+  $("libCount").textContent = `${Object.keys(EXOS).length} exercices`;
 }
+$("exoQ").addEventListener("input", renderExoTab);
 $("exoBanks").addEventListener("click", e => {
   const btn = e.target.closest("[data-bact]"); if (!btn) return;
-  const card = btn.closest("[data-b]"), b = BANQUES.find(x => x.id === card.dataset.b), msg = card.querySelector("[data-bs]");
-  if (btn.dataset.bact === "print") { saveFile(`exercices-${b.id}.html`, progDoc(instBanque(b), ""), msg); return; }
+  const card = btn.closest("[data-b]"), b = allBanques().find(x => x.id === card.dataset.b), msg = card.querySelector("[data-bs]");
+  if (btn.dataset.bact === "pdf") { sharePdf(instBanque(b), "", msg); return; }
+  if (btn.dataset.bact === "del") { if (!btn.dataset.armed) { btn.dataset.armed = "1"; btn.textContent = "Toucher encore pour supprimer"; setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = "Supprimer"; } }, 3000); return; } saveMesProg(mesProg().filter(x => x.id !== b.id)); renderExoTab(); return; }
   const name = card.querySelector(".bp").value.trim(); const pt = patients().find(p => norm(ptName(p)) === norm(name));
   if (!pt) { msg.textContent = "Choisis un patient de la liste (il doit avoir un dossier)."; card.querySelector(".bp").focus(); return; }
   let v = null; try { v = JSON.parse(LS.getItem(pt.key) || "null"); } catch (er) {} v ||= mem[pt.key] || {tests: {}, asked: []};
   v.programmes = [...(v.programmes || []), instBanque(b)]; mem[pt.key] = v; try { LS.setItem(pt.key, JSON.stringify(v)); } catch (er) {}
   msg.textContent = `Ajouté au dossier de ${ptName(pt)}. Tu peux l’adapter dans son dossier, onglet Exercices.`;
+});
+$("libBox").addEventListener("toggle", () => { if ($("libBox").open) renderLib(); });
+async function renderLib() {
+  $("libList").innerHTML = ZONES.map(z => `<p class="lab" style="margin:14px 0 4px">${esc(z.toUpperCase())}</p>` + Object.entries(EXOS).filter(([, e]) => (e.zone || "Autre") === z).map(([k, e]) => `<div class="rlink"><span><span class="t">${esc(e.nom)}</span><br><span class="hint mono" style="margin:0">videos/${k}.mp4</span></span><span class="k" data-vk="${k}">…</span></div>`).join("")).join("");
+  let n = 0; const ks = Object.keys(EXOS);
+  await Promise.all(ks.map(async k => { let ok = false; try { const r = await fetch(SITE() + "videos/" + k + ".mp4", {method: "HEAD", cache: "no-store"}); ok = r.ok; } catch (e) {} if (ok) n++; const el = document.querySelector(`[data-vk="${k}"]`); if (el) { el.innerHTML = ok ? `<a href="${esc(SITE() + "v/?e=" + k)}" target="_blank" rel="noopener">VIDÉO ✓</a>` : "À FILMER"; el.classList.toggle("ok", ok); } }));
+  $("libCount").textContent = `${ks.length} exercices · ${n} vidéo${n > 1 ? "s" : ""} en ligne`;
+}
+
+/* ---------- dossier : exercices, modifiables à la volée ---------- */
+function renderDExo() {
+  const ps = load().programmes || [];
+  $("dExoAdd").innerHTML = `<option value="">Ajouter un programme…</option><option value="__vide">Programme vide</option>` + allBanques().map(b => `<option value="${esc(b.id)}">${esc(b.titre)}${b.perso ? " (perso)" : ""}</option>`).join("");
+  $("dExoList").innerHTML = ps.length ? ps.map((p, i) => `<section class="block prog" data-pi="${i}">
+    <div class="wavebar"><div style="flex:1"><p class="lab" style="margin:0">REMIS LE ${fmtD(p.date)}</p><input class="ptitle" data-f="titre" value="${esc(p.titre)}" aria-label="Titre du programme"></div><button class="btn sm" type="button" data-pact="del">Retirer</button></div>
+    <textarea class="pnote" data-f="note" placeholder="Note pour le patient (facultatif) : objectif, fréquence, conseil…">${esc(p.note || "")}</textarea>
+    <ul class="pex">${p.items.map((it, j) => `<li class="${it.actif === false ? "off" : ""}" data-j="${j}"><input type="checkbox" class="pchk" data-f="actif" ${it.actif === false ? "" : "checked"} aria-label="Inclure"><div class="pbody"><input class="pname" data-f="nom" value="${esc(it.nom)}" aria-label="Nom"><textarea class="pcons" data-f="consigne" rows="2" aria-label="Consigne">${esc(it.consigne)}</textarea><div class="prow"><input class="fld dos" data-f="dosage" value="${esc(it.dosage)}" placeholder="Dosage" aria-label="Dosage">${EXOS[it.k] ? "" : `<input class="fld dos" data-f="video" value="${esc(it.video || "")}" placeholder="Lien vidéo (facultatif)" aria-label="Lien vidéo">`}<span class="pmv"><button type="button" data-mv="-1" aria-label="Monter">↑</button><button type="button" data-mv="1" aria-label="Descendre">↓</button><button type="button" data-rm aria-label="Retirer l’exercice">×</button></span></div></div></li>`).join("")}</ul>
+    <div class="row" style="margin-top:8px;gap:8px"><select class="fld bp" data-addx style="max-width:320px"><option value="">+ Ajouter un exercice…</option><option value="__perso">Exercice personnalisé</option>${exoOptions()}</select></div>
+    <div class="row" style="margin-top:12px;gap:8px"><button class="btn sm main" type="button" data-pact="pdf">PDF avec QR codes</button><button class="btn sm" type="button" data-pact="mail">Préparer l’e-mail</button><button class="btn sm" type="button" data-pact="copy">Copier le texte</button><button class="btn sm" type="button" data-pact="tpl">Enregistrer comme programme type</button></div><p class="hint" data-ps></p><div data-pm></div></section>`).join("")
+    : `<p class="empty">Aucun programme pour ce patient. Ajoute un programme type ou un programme vide, puis adapte-le : coche, décoche, change l’ordre, les consignes et les dosages.</p>`;
+}
+$("dExoAdd").addEventListener("change", () => {
+  const v = $("dExoAdd").value; if (!v) return;
+  const st = load(); const prog = v === "__vide" ? {id: "prog-" + Date.now().toString(36), titre: "Mon programme", note: "", date: today(), items: []} : instBanque(allBanques().find(x => x.id === v));
+  st.programmes = [...(st.programmes || []), prog]; save(st); renderDExo();
+});
+let pSaveT = null;
+function progEdit(e) {
+  const sec = e.target.closest("[data-pi]"); const f = e.target.dataset?.f; if (!sec || !f) return;
+  const st = load(), p = st.programmes[+sec.dataset.pi], li = e.target.closest("li[data-j]");
+  const val = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  if (li) { p.items[+li.dataset.j][f] = val; if (f === "actif") li.classList.toggle("off", !val); } else p[f] = val;
+  save(st);
+}
+$("dExoList").addEventListener("input", progEdit);
+$("dExoList").addEventListener("change", e => {
+  const sel = e.target.closest("[data-addx]");
+  if (sel) {
+    const sec = sel.closest("[data-pi]"), st = load(), p = st.programmes[+sec.dataset.pi];
+    if (sel.value === "__perso") p.items.push({k: "perso-" + Date.now().toString(36), nom: "Nouvel exercice", consigne: "", dosage: "", actif: true, video: ""});
+    else if (sel.value) p.items.push(itemFrom(sel.value, "3 × 10"));
+    save(st); renderDExo(); return;
+  }
+  progEdit(e);
+});
+$("dExoList").addEventListener("click", e => {
+  const sec = e.target.closest("[data-pi]"); if (!sec) return; const i = +sec.dataset.pi;
+  const mv = e.target.closest("[data-mv]"), rm = e.target.closest("[data-rm]");
+  if (mv || rm) { const st = load(), p = st.programmes[i], j = +e.target.closest("li").dataset.j; if (rm) p.items.splice(j, 1); else { const k = j + +mv.dataset.mv; if (k < 0 || k >= p.items.length) return; [p.items[j], p.items[k]] = [p.items[k], p.items[j]]; } save(st); renderDExo(); return; }
+  const btn = e.target.closest("[data-pact]"); if (!btn) return; const st = load(), p = st.programmes[i], msg = sec.querySelector("[data-ps]"), a = btn.dataset.pact;
+  if (a === "del") { if (btn.dataset.armed) { st.programmes.splice(i, 1); save(st); renderDExo(); return; } btn.dataset.armed = "1"; btn.textContent = "Toucher encore pour retirer"; setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = "Retirer"; } }, 3000); return; }
+  if (a === "pdf") sharePdf(p, who(), msg);
+  if (a === "copy") copyText(progText(p, who()), msg);
+  if (a === "mail") mailBox(sec.querySelector("[data-pm]"), "Vos exercices à la maison", progText(p, who()), msg);
+  if (a === "tpl") { const l = mesProg(); l.push({id: "perso-" + Date.now().toString(36), titre: p.titre, desc: "", note: p.note || "", items: p.items.filter(x => x.actif !== false).map(x => ({k: x.k, nom: x.nom, consigne: x.consigne, dosage: x.dosage, video: x.video || ""}))}); saveMesProg(l); msg.textContent = "Enregistré dans Exercices → programmes types (perso)."; }
 });
 
 /* ---------- dossier : sous-onglets ---------- */
@@ -1747,33 +1872,6 @@ function dTab(t) {
 }
 $("dTabs").addEventListener("click", e => { const b = e.target.closest("button[data-d]"); if (b) dTab(b.dataset.d); });
 
-/* ---------- dossier : exercices ---------- */
-function renderDExo() {
-  const ps = load().programmes || [];
-  $("dExoAdd").innerHTML = `<option value="">Ajouter un programme…</option>` + BANQUES.map(b => `<option value="${b.id}">${esc(b.titre)}</option>`).join("");
-  $("dExoList").innerHTML = ps.length ? ps.map((p, i) => `<section class="block prog" data-pi="${i}"><div class="wavebar"><div><p class="lab" style="margin:0">REMIS LE ${fmtD(p.date)}</p><h2 style="margin:2px 0 0">${esc(p.titre)}</h2></div><button class="btn sm" type="button" data-pact="del">Retirer</button></div>
-    <ul class="pex">${p.items.map((it, j) => `<li class="${it.actif === false ? "off" : ""}"><label class="pck"><input type="checkbox" data-j="${j}" ${it.actif === false ? "" : "checked"}><span><b>${esc(it.nom)}</b><br><span class="why">${esc(it.consigne)}</span></span></label><input class="fld dos" data-dj="${j}" value="${esc(it.dosage)}" aria-label="Dosage"></li>`).join("")}</ul>
-    <div class="row" style="margin-top:10px;gap:8px"><button class="btn sm main" type="button" data-pact="print">Fiche à imprimer (PDF)</button><button class="btn sm" type="button" data-pact="mail">Préparer l’e-mail</button><button class="btn sm" type="button" data-pact="copy">Copier le texte</button></div><p class="hint" data-ps></p><div data-pm></div></section>`).join("")
-    : `<p class="empty">Aucun programme pour ce patient. Ajoute une banque toute faite, puis adapte-la : coche ou décoche les exercices, modifie les dosages.</p>`;
-}
-$("dExoAdd").addEventListener("change", () => {
-  const b = BANQUES.find(x => x.id === $("dExoAdd").value); if (!b) return;
-  const st = load(); st.programmes = [...(st.programmes || []), instBanque(b)]; save(st); renderDExo();
-});
-$("dExoList").addEventListener("change", e => {
-  const sec = e.target.closest("[data-pi]"); if (!sec) return; const st = load(), p = st.programmes[+sec.dataset.pi];
-  if (e.target.dataset.j !== undefined) { p.items[+e.target.dataset.j].actif = e.target.checked; e.target.closest("li").classList.toggle("off", !e.target.checked); }
-  if (e.target.dataset.dj !== undefined) p.items[+e.target.dataset.dj].dosage = e.target.value.trim();
-  save(st);
-});
-$("dExoList").addEventListener("click", e => {
-  const btn = e.target.closest("[data-pact]"); if (!btn) return; const sec = btn.closest("[data-pi]"), i = +sec.dataset.pi, st = load(), p = st.programmes[i], msg = sec.querySelector("[data-ps]");
-  const a = btn.dataset.pact;
-  if (a === "del") { if (btn.dataset.armed) { st.programmes.splice(i, 1); save(st); renderDExo(); return; } btn.dataset.armed = "1"; btn.textContent = "Toucher encore pour retirer"; setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = "Retirer"; } }, 3000); return; }
-  if (a === "print") saveFile(`exercices-${fileSafe(who())}-${today()}.html`, progDoc(p, who()), msg);
-  if (a === "copy") copyText(progText(p, who()), msg);
-  if (a === "mail") mailBox(sec.querySelector("[data-pm]"), `Vos exercices à la maison`, progText(p, who()), msg);
-});
 function mailBox(box, subject, body, msg) {
   box.innerHTML = `<div class="remrow" style="grid-template-columns:1fr auto;margin:10px 0 0"><input class="fld" type="email" placeholder="Adresse e-mail du destinataire" data-mto><a class="btn sm main" data-mgo href="#" style="display:inline-flex;align-items:center;text-decoration:none">Ouvrir dans ma messagerie</a></div><p class="hint">Si rien ne s’ouvre, utilise « Copier le texte » et colle-le dans ta messagerie. La fiche imprimable se joint en pièce jointe.</p>`;
   const upd = () => { box.querySelector("[data-mgo]").href = `mailto:${encodeURIComponent(box.querySelector("[data-mto]").value.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`; };
@@ -1973,7 +2071,7 @@ if (window.__vault) {
 
 /* ---------- dictée vocale (sur l'appareil en priorité) ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let dvMode = "none";
+let dvMode = "unchecked";
 async function dvCheck() {
   if (!SR) dvMode = "none";
   else {
@@ -2020,7 +2118,7 @@ const fab = document.createElement("button"); fab.type = "button"; fab.className
 fab.innerHTML = '<span class="mdot"></span><span>Dicter</span>'; document.body.append(fab);
 let micField = null, fabHide = null;
 const dictable = el => el && ((el.tagName === "TEXTAREA" && el.id !== "dictLive") || (el.tagName === "INPUT" && /^(text|search|)$/.test(el.type || "") && !el.readOnly));
-document.addEventListener("focusin", e => { if (dictable(e.target) && dvUsable()) { clearTimeout(fabHide); micField = e.target; fab.hidden = false; } });
+document.addEventListener("focusin", async e => { if (!dictable(e.target)) return; if (dvMode === "unchecked") await dvCheck(); if (dvUsable() && document.activeElement === e.target) { clearTimeout(fabHide); micField = e.target; fab.hidden = false; } });
 document.addEventListener("focusout", e => { if (e.target === micField && !recOn) fabHide = setTimeout(() => { if (!recOn) fab.hidden = true; }, 250); });
 fab.addEventListener("pointerdown", e => e.preventDefault());
 fab.addEventListener("click", () => {
@@ -2074,7 +2172,6 @@ $("dictAdd").addEventListener("click", () => {
   renderBlocks(); updCounts(); $("dictLive").value = ""; $("dictSegs").innerHTML = ""; $("dictAddRow").hidden = true; $("dictBox").hidden = true;
   $("status3").textContent = `${n} passage${n > 1 ? "s" : ""} ajouté${n > 1 ? "s" : ""} au bilan.`;
 });
-dvCheck();
 
 renderRappels(); showTab("jour");
 };
